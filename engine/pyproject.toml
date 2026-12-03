@@ -1,0 +1,37 @@
+[project]
+name = "torno-kernel"
+version = "0.1.0"
+description = "Loads build123d models and serves their geometry to MOLDA's torno toolkit"
+requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+dependencies = [
+    "build123d==0.13.0",
+    "ocp-tessellate>=3.5,<4",
+    "numpy",
+    # The queries and the import of a scan: scipy (a KD tree and connected components), lib3mf (a 3MF export),
+    # and, read only when a scan is imported, trimesh and pillow.
+    "scipy",
+    "lib3mf",
+    "trimesh>=5,<6",
+    "pillow",
+    # The library of parts: fasteners, bearings, flanges, pipes, threads and sprockets. Pinned, since it is what
+    # `tests/test_warehouse.py` was written against.
+    "bd_warehouse==0.4.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/torno_kernel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["fixtures"]
+markers = ["offline: makes sure nothing reaches for the network"]

@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "nodes": {
+    "placeholder": "placeholder"
+  },
+  "ranges": [
+    {
+      "node": "placeholder",
+      "from": 0,
+      "to": 2,
+      "ref": "placeholder/F0"
+    },
+    {
+      "node": "placeholder",
+      "from": 2,
+      "to": 4,
+      "ref": "placeholder/F1"
+    },
+    {
+      "node": "placeholder",
+      "from": 4,
+      "to": 6,
+      "ref": "placeholder/F2"
+    },
+    {
+      "node": "placeholder",
+      "from": 6,
+      "to": 8,
+      "ref": "placeholder/F3"
+    },
+    {
+      "node": "placeholder",
+      "from": 8,
+      "to": 10,
+      "ref": "placeholder/F4"
+    },
+    {
+      "node": "placeholder",
+      "from": 10,
+      "to": 12,
+      "ref": "placeholder/F5"
+    }
+  ]
+}
