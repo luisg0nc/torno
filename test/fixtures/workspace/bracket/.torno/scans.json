@@ -1,0 +1,19 @@
+{
+  "next": 2,
+  "scans": [
+    {
+      "id": "S1",
+      "name": "shelf edge",
+      "source": { "path": "/scans/shelf-edge.ply", "bytes": 1024, "mtimeMs": 0, "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
+      "imported": { "unit": "m", "up": "y", "assumed": { "unit": true, "up": false }, "vertices": 3, "triangles": 1, "colours": "none", "bbox": { "min": [0, 0, 0], "max": [1, 1, 0] }, "area": 0.5, "at": "2026-11-01T00:00:00.000Z" },
+      "alignments": {
+        "assembly": {
+          "transform": { "t": [5, 0, -2], "q": [0, 0, 0.7071067811865476, 0.7071067811865476], "s": 1 },
+          "steps": ["floor"],
+          "frame": {},
+          "at": "2026-11-01T00:00:00.000Z"
+        }
+      }
+    }
+  ]
+}

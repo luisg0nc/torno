@@ -1,0 +1,24 @@
+{
+  "id": "torno",
+  "name": "torno",
+  "version": "1.0.0",
+  "sdk": "^1.0.0",
+  "description": "Parts to make, written in Python and built on this computer",
+  "icon": {
+    "light": "icons/torno.svg",
+    "small": { "light": "icons/torno-16.svg" }
+  },
+  "items": [
+    { "kind": "part", "name": "Part" },
+    { "kind": "scan", "name": "Mesh" }
+  ],
+  "dependsOn": [],
+  "main": "dist/main.js",
+  "ui": "dist/ui.js",
+  "panels": [
+    { "id": "params", "kind": "part", "name": "Parameters" },
+    { "id": "checks", "kind": "part", "name": "Checks" },
+    { "id": "scan", "kind": "scan", "name": "Mesh" }
+  ],
+  "skill": "skill"
+}
