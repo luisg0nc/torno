@@ -103,11 +103,14 @@ function cutId(id: string): string {
   return `${id.slice(0, ID_LIMIT - number.length).replace(/-+$/, '')}${number}`
 }
 
+/** One of the files macOS's Finder leaves in a folder, which the app does not count as something in it. */
+const isFinderFile = (name: string): boolean => name === '.DS_Store' || name.startsWith('._')
+
 /** Whether a new item could have this id: no item has it, and no folder with something in it stands where it would be. */
 async function free(ctx: TornoCtx, project: ProjectRef, id: string): Promise<boolean> {
   if (!ID.test(id) || ctx.host.items.get(project, id)) return false
   return readdir(join(project.dir, id)).then(
-    (held) => held.length === 0,
+    (held) => held.every(isFinderFile),
     (e: NodeJS.ErrnoException) => e.code === 'ENOENT'
   )
 }
