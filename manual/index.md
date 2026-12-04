@@ -11,11 +11,16 @@ you can check a part against, either scanned with a phone or a 3D scanner or mod
 
 ## What it needs
 
+- MOLDA on x86-64 Linux or an Apple silicon Mac. An Intel Mac cannot run it. On a Mac, MOLDA is a preview: "built and
+  smoke-tested by CI; a chat with Claude was not tried on a Mac".
 - uv, which runs torno's engine. The MOLDA package comes with it. If you run MOLDA from source, install it from
   [docs.astral.sh/uv](https://docs.astral.sh/uv/).
 - About 900 MB for the engine's Python environment, which has build123d in it. The first setup needs the network.
 
 You don't need to install Python or build123d yourself. uv takes care of both.
+
+On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a project.
+torno wants about 4 GiB free for that.
 
 A model can also use bd_warehouse's library of screws, bearings, flanges, pipes, threads and sprockets. You can search it in the Shelf, under "Standard parts": each family shows a picture, and its parameters and the sizes there are in words. The agent searches it too, before it models a standard part by hand. Library parts carry no material in torno: a part is its shape and its colour, and the library's material labels reach no number or file.
 

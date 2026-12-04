@@ -35,12 +35,13 @@
 </p>
 
 > [!NOTE]
-> torno is new as a toolkit for MOLDA, which runs on x86-64 Linux. Expect rough edges, and please
+> torno is new as a toolkit for MOLDA, which runs on x86-64 Linux and on Apple silicon Macs. On a Mac, MOLDA is a
+> preview: "built and smoke-tested by CI; a chat with Claude was not tried on a Mac". Expect rough edges, and please
 > [open an issue](https://github.com/luisg0nc/torno/issues) when you find one.
 
 ## Why torno
 
-torno is a toolkit for [MOLDA](https://molda.luisg.me), a Linux desktop workbench where an AI coding agent builds
+torno is a toolkit for [MOLDA](https://molda.luisg.me), a desktop workbench where an AI coding agent builds
 things. With torno, the agent writes parts to make in Python with [build123d](https://github.com/gumyr/build123d), and
 torno builds them on your computer. You describe what you want in the chat and point at things on the part.
 
@@ -71,10 +72,13 @@ strong enough, there is [limite](https://github.com/luisg0nc/limite).
 
 ### Requirements
 
-- MOLDA, on x86-64 Linux, with [Claude Code](https://code.claude.com/docs) installed and signed in.
+- MOLDA, on x86-64 Linux or an Apple silicon Mac, with [Claude Code](https://code.claude.com/docs) installed and
+  signed in. An Intel Mac cannot run it.
 - [uv](https://docs.astral.sh/uv/), which makes the Python environment for torno's engine. The MOLDA package comes
   with uv. If you run MOLDA from source, install uv yourself.
 - About 900 MB for that environment, downloaded once, so you need to be online.
+- On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a
+  project. torno wants about 4 GiB free for that.
 
 ### Install
 
