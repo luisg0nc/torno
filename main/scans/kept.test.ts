@@ -164,6 +164,18 @@ describe('the id', () => {
     expect(await listed()).toMatchObject([{ id: null }, { id: null }])
   })
 
+  // The app makes an item in such a folder: macOS's Finder leaves these in a folder it has shown.
+  test("is kept where its folder holds nothing but Finder's own files", async () => {
+    const source = one.source('edge.ply')
+    keeps([kept('box-s1', source), kept('box-s2', source)])
+    for (const id of ['box-s1', 'box-s2']) {
+      mkdirSync(join(one.root, id))
+      for (const name of ['.DS_Store', '._notes.txt']) writeFileSync(join(one.root, id, name), 'Finder')
+    }
+    writeFileSync(join(one.root, 'box-s2', '.hidden'), 'mine')
+    expect(await listed()).toMatchObject([{ id: 'box-s1' }, { id: null }])
+  })
+
   test('is not given twice, nor one that is no id', async () => {
     const source = one.source('edge.ply')
     keeps([kept('box-s1', source), kept('box-s1', source), kept('../up', source)])
