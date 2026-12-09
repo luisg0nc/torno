@@ -1,13 +1,13 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>torno is now a toolkit for MOLDA</title>
-<meta name="description" content="torno, the workbench for making CAD parts with an AI coding agent, is now a toolkit for MOLDA.">
 <meta name="color-scheme" content="light dark">
-<meta property="og:title" content="torno is now a toolkit for MOLDA">
-<meta property="og:description" content="The workbench for making CAD parts with an AI coding agent is now a toolkit for MOLDA.">
+<title>torno: parts in Python, for MOLDA</title>
+<meta name="description" content="torno is a toolkit for MOLDA. You point at the part, Claude writes the model in Python with build123d, and MOLDA builds it on your computer each time it is saved.">
+<meta property="og:title" content="torno: parts in Python, for MOLDA">
+<meta property="og:description" content="You point at the part, Claude writes the model in Python with build123d, and MOLDA builds it each time it is saved.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://torno.luisg.me/">
 <meta property="og:image" content="https://torno.luisg.me/assets/img/site-preview.png">
@@ -15,49 +15,266 @@
 <meta property="og:image:height" content="1200">
 <meta property="og:image:alt" content="The torno logo, a bench vise holding a blue part, over the word torno">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="assets/torno.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/instrument-sans-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css">
-<script type="module" src="assets/site.js"></script>
+<link rel="icon" href="icons/torno.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/bench.css">
+<link rel="stylesheet" href="css/toolkit.css">
+<script src="js/toolkit.js" defer></script>
+<script src="js/bench.js" defer></script>
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#main">Skip to the page</a>
 
 <header class="top">
-  <a class="brand" href="./" aria-label="torno, home"><img src="assets/torno.svg" alt="" width="32" height="32"><span>torno</span></a>
+  <a class="brand" href="#top"><img src="icons/torno.svg" alt="" width="32" height="32">torno</a>
+  <nav aria-label="Site">
+    <a href="https://molda.luisg.me/torno/">Manual</a>
+    <a href="https://molda.luisg.me/">MOLDA</a>
+    <a class="repo" href="https://github.com/luisg0nc/torno">Source</a>
+    <a class="btn primary" href="https://molda.luisg.me/install/">Get MOLDA</a>
+  </nav>
 </header>
 
 <main id="main">
+<div class="bench">
 
-<section class="hero" aria-labelledby="title">
-  <h1 id="title">torno is now a toolkit for MOLDA</h1>
-  <p class="lede">torno makes parts. Each one is a build123d model in Python, and MOLDA builds it on your computer
-    each time it's saved. You say what you want in the chat and point at the part, and Claude writes the model.</p>
-  <p class="actions">
-    <a class="button primary" href="https://molda.luisg.me/">Go to MOLDA</a>
-    <a class="button" href="https://molda.luisg.me/torno/">Read the torno manual</a>
-  </p>
-  <figure class="scene" data-scene>
-    <img class="scene-still" src="assets/torno.svg" alt="">
-  </figure>
-</section>
+  <!-- The stage: empty in the file. With motion allowed on a wide window the script moves every piece here and the
+       scroll takes the tool apart and puts it back. Without it, each piece stands beside its words below. -->
+  <div class="stage" aria-hidden="true"><div class="world"><svg class="cables"></svg></div></div>
+
+  <section class="chap first" data-chap="0">
+    <div class="copy">
+      <h1>torno makes parts you can point at.</h1>
+      <p class="lede">A toolkit for MOLDA. Say what you want in the chat and click on the part. Claude writes the model in Python, and MOLDA builds it on your computer each time it is saved.</p>
+      <p class="act"><a class="btn primary" href="https://molda.luisg.me/install/">Get MOLDA</a> <a class="btn" href="https://molda.luisg.me/torno/">Read the manual</a></p>
+      <p class="fine">For x86-64 Linux and Apple silicon Macs. Apache-2.0. Version 1.1.0.</p>
+    </div>
+    <p class="cue">Scroll, and the tool comes apart.</p>
+    <div class="slot">
+
+      <figure class="piece core" data-piece="part" style="--w:440px">
+        <div class="phead"><span class="pname">Part</span><code>box</code></div>
+        <svg class="window cutter" viewBox="0 0 400 180" role="img" aria-label="A drawing of the box with a lid from torno's manual, cut open by a plane so that its 2 mm walls and the lid's lip show in the cut">
+          <defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-ground" width="5" height="5"/><path class="hatch-line" d="M0 0V5"/></pattern></defs>
+          <rect class="glass" width="400" height="180" rx="12"/>
+          <g class="cutaway"><path class="in-back" d="M94.0 74.0L31.6 110.0L31.6 58.0L94.0 22.0Z"/><path class="in-side" d="M94.0 74.0L135.6 98.0L135.6 46.0L94.0 22.0Z"/><path class="in-floor" d="M94.0 74.0L135.6 98.0L73.2 134.0L31.6 110.0Z"/><path class="side" d="M24.7 114.0L69.8 140.0L69.8 80.0L24.7 54.0Z"/><path class="side lid" d="M24.7 54.0L69.8 80.0L69.8 76.0L24.7 50.0Z"/><path class="top" d="M94.0 10.0L139.0 36.0L69.8 76.0L24.7 50.0Z"/><path class="cut" fill-rule="evenodd" d="M139.0 100.0L69.8 140.0L69.8 80.0L139.0 40.0ZM135.6 98.0L73.2 134.0L73.2 78.0L135.6 42.0Z"/><path class="cut" d="M139.0 40.0L69.8 80.0L69.8 76.0L139.0 36.0Z"/><path class="cut" d="M135.2 46.2L73.6 81.8L73.6 77.8L135.2 42.2Z"/><path class="plane" d="M156.4 102.0L52.4 162.0L52.4 74.0L156.4 14.0Z"/><g class="handle" transform="translate(52.4 74.0)"><circle r="6"/><path d="M-11 6.4L-15 8.7M11 -6.4L15 -8.7"/></g></g>
+          <g class="card">
+            <rect x="232" y="27" width="152" height="126" rx="12"/>
+            <text x="248" y="53" class="card-name">Section</text><text x="368" y="53" class="card-key" text-anchor="end">S</text>
+            <text x="248" y="81" class="card-label">Axis</text>
+            <g class="axes"><rect x="294" y="67" width="74" height="22" rx="11"/><rect class="on" x="296" y="69" width="24" height="18" rx="9"/><text x="308" y="82" text-anchor="middle" class="on">X</text><text x="331" y="82" text-anchor="middle">Y</text><text x="355" y="82" text-anchor="middle">Z</text></g>
+            <text x="248" y="111" class="card-label">Offset</text><text x="368" y="111" class="card-value" text-anchor="end" data-offset>-4.0 mm</text>
+            <rect class="flip" x="248" y="123" width="54" height="20" rx="10"/><text x="275" y="137" text-anchor="middle" class="card-btn">Flip</text>
+            <rect class="flip" x="310" y="123" width="58" height="20" rx="10"/><text x="339" y="137" text-anchor="middle" class="card-btn">Off</text>
+          </g>
+        </svg>
+        <p class="verdict"><span class="lamp"></span>Built: the tub and the lid, 60 by 40 by 30 mm.</p>
+      </figure>
+
+    </div>
+  </section>
+
+  <section class="chap" data-chap="1">
+    <div class="copy">
+      <h2>A part is a model in Python.</h2>
+      <p>Claude writes it with build123d. Every size is a field of the model's <code>Params</code>, with a comment that says where the number came from: you, or an assumption it will ask you about.</p>
+      <p>torno is not a CAD program you draw in. It has no feature tree, and the way to change a solid is to change the model.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece" data-piece="model" style="--w:320px">
+        <div class="phead"><span class="pname">box.py</span><span class="small">from the manual, shortened</span></div>
+<pre class="code"><code><b>class</b> Params:
+  width: float = 60.0  <i># person</i>
+  height: float = 30.0  <i># person</i>
+  wall: float = 2.0  <i># person: "2 mm"</i>
+  lid_height: float = 4.0  <i># assumed</i>
+  clearance: float = 0.2  <i># person</i>
+
+<b>def</b> assembly(p):
+  <i>"""The lid on the tub."""</i></code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="2">
+    <div class="copy">
+      <h2>Built on every save.</h2>
+      <p>MOLDA builds the part each time its files are saved, and you see it in 3D. Claude reads how each build went.</p>
+      <p>After a failed build, the last good one stays on screen, marked stale, and the failure says why.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece" data-piece="builds" data-at="2" style="--w:270px">
+        <div class="phead"><span class="pname">Builds</span><span class="small">an example</span></div>
+        <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i class="bad"></i><i></i><i class="next"></i><i class="fail"></i><i class="last"></i></div>
+        <p class="foot-line"><span class="lamp"></span><span data-build-says>#7 built. The part is up to date.</span></p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="3">
+    <div class="copy">
+      <h2>Point, don't describe.</h2>
+      <p>Click a part, a face or an edge, or pin a note to a place. What you picked goes to Claude with your next message, so you can say "make this wall thicker" and mean that wall.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece picked" data-piece="point" style="--w:270px">
+        <svg class="art plate pick" viewBox="0 -4 220 184" role="img" aria-label="A drawing of the box with its end face picked">
+          <path class="side" d="M24.7 114.0L128.6 174.0L128.6 114.0L24.7 54.0Z"/><path class="side lid" d="M24.7 54.0L128.6 114.0L128.6 110.0L24.7 50.0Z"/><path class="top" d="M94.0 10.0L197.9 70.0L128.6 110.0L24.7 50.0Z"/><path class="end" d="M197.9 134.0L128.6 174.0L128.6 114.0L197.9 74.0Z"/><path class="end lid" d="M197.9 74.0L128.6 114.0L128.6 110.0L197.9 70.0Z"/><path class="plane" d="M215.2 136.0L111.3 196.0L111.3 108.0L215.2 48.0Z"/><g class="handle" transform="translate(111.3 108.0)"><circle r="6"/><path d="M-11 6.4L-15 8.7M11 -6.4L15 -8.7"/></g>
+          <path class="p-picked" d="M197.9 134.0L128.6 174.0L128.6 114.0L197.9 74.0Z"/>
+        </svg>
+        <p class="said-to"><span class="sel"><code>box/tub/F4</code></span> make this wall 3 mm</p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="4">
+    <div class="copy">
+      <h2>Every number says where it came from.</h2>
+      <p>The Parameters panel has a line for each field of the model, and says whether you gave it, the brief did, or it was assumed. An assumed one has a dashed edge.</p>
+      <p>Try another value and torno builds the part with it, while the model stays as it is. Press "Bake in" to ask Claude to keep it.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece" data-piece="params" data-trying="0" style="--w:280px">
+        <div class="phead"><span class="pname">Parameters</span></div>
+        <ul class="params">
+          <li class="trying"><span class="pn">wall</span><span class="pv"><b data-wall>2</b> mm</span><span class="from">person</span></li>
+          <li><span class="pn">clearance</span><span class="pv"><b>0.2</b> mm</span><span class="from">person</span></li>
+          <li class="assumed"><span class="pn">lid_height</span><span class="pv"><b>4</b> mm</span><span class="from">assumed</span></li>
+          <li class="assumed"><span class="pn">rounding</span><span class="pv"><b>1</b> mm</span><span class="from">assumed</span></li>
+        </ul>
+        <p class="foot-line try-line">Trying wall 2.4 mm. <u>Bake in</u></p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="5">
+    <div class="copy">
+      <h2>Measure it, cut it, draw it apart.</h2>
+      <p>The tools beside the 3D view measure distances, angles, radii and wall thickness, cut the part with a plane and pull its parts apart. Cutting and drawing apart change only the picture.</p>
+      <p>Claude has exact tools of its own: it measures the last good build, checks parts for overlap and clearance, and sees what a fillet would do before it makes one.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece" data-piece="tools" data-tool="0" style="--w:270px">
+        <div class="phead"><span class="pname">Tools</span></div>
+        <ul class="tools">
+          <li class="on"><kbd>M</kbd>Measure</li><li><kbd>S</kbd>Section</li><li><kbd>H</kbd>Handle</li><li><kbd>E</kbd>Explode</li><li><kbd>Y</kbd>Layout</li>
+        </ul>
+        <p class="foot-line tool-says"><span class="t0">Wall thickness: click one face.</span><span class="t1">A plane along X, Y or Z. Drag it, or type the offset.</span><span class="t3">The parts drawn apart, and put back.</span></p>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="6">
+    <div class="copy">
+      <h2>Hold it to the brief.</h2>
+      <p>Measure a size and keep it as a requirement, or give one in the chat: the inside of the box must be 52 mm wide, within 0.5. It goes in the project's brief and is checked after every good build.</p>
+      <p>The model checks itself too, for clearance, overlap, thin walls and overhangs.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece check" data-piece="check" style="--w:290px">
+        <div class="entry" data-state="passing">
+          <p class="on-what"><span class="lamp"></span>Requirement on <code>box</code></p>
+          <p class="said">Inside 52 mm wide, within 0.5</p>
+          <p class="verdict-line passing">Passing, as the newest build measures</p>
+          <p class="verdict-line unchecked">Not checked yet: the part is building</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="7">
+    <div class="copy">
+      <h2>Export it, and keep the parts you use again.</h2>
+      <p>torno exports STEP, STL and 3MF, and STEP and 3MF keep each part's colour.</p>
+      <p>The shelf has bd_warehouse's screws, bearings, flanges, pipes, threads and sprockets, and keeps parts of your own for other projects.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece" data-piece="export" style="--w:270px">
+        <div class="phead"><span class="pname">Export</span></div>
+        <ul class="formats"><li>STEP</li><li class="on">3MF</li><li>STL</li></ul>
+        <p class="shelf-h">On the shelf</p>
+        <ul class="shelf"><li>screws</li><li>bearings</li><li>flanges</li><li>pipes</li><li>threads</li><li>sprockets</li><li class="own">your own parts</li></ul>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap" data-chap="8">
+    <div class="copy">
+      <h2>A check is what was measured.</h2>
+      <p>A check that passes is not proof that a part will print or fit. The fit gaps and wall sizes Claude starts from are typical values, and may be wrong for your printer.</p>
+      <p>torno can bring in a mesh, such as a 3D scan, to design a part around. Only a scan is a measurement, and numbers from a mesh are approximate. To know whether a part is strong enough, there is limite.</p>
+    </div>
+    <div class="slot">
+      <figure class="piece" data-piece="mesh" style="--w:270px">
+        <div class="phead"><span class="pname">Mesh</span><span class="chip">a scan</span></div>
+        <svg class="art plate scan" viewBox="0 0 240 96" aria-hidden="true">
+          <path class="tri" d="M20 70L46 30L70 64ZM46 30L92 22L70 64ZM70 64L92 22L118 58ZM92 22L140 26L118 58ZM118 58L140 26L164 60ZM140 26L186 34L164 60ZM164 60L186 34L214 70ZM20 70L70 64L60 84ZM70 64L118 58L110 84ZM118 58L164 60L160 84ZM164 60L214 70L200 86Z"/>
+        </svg>
+        <table class="tbl words">
+          <tr><th scope="row">Files</th><td><code>.glb .gltf .obj .ply .stl</code></td></tr>
+          <tr><th scope="row">Up to</th><td>2 GiB, 20,000,000 triangles</td></tr>
+          <tr><th scope="row">Drawn</th><td>2,000,000 triangles at most</td></tr>
+        </table>
+      </figure>
+    </div>
+  </section>
+
+  <section class="chap end" data-chap="9">
+    <div class="copy">
+      <h2>Plug it into MOLDA.</h2>
+      <p>torno is one of MOLDA's toolkits, and comes with the MOLDA package. Open the Toolkits room, press "Make it now" under torno, and ask for a part.</p>
+      <ul class="needs">
+        <li><b>MOLDA</b>, on x86-64 Linux or an Apple silicon Mac, with Claude Code signed in.</li>
+        <li><b>uv</b>, which comes with the MOLDA package and makes torno's Python environment.</li>
+        <li><b>About 900 MB</b> for that environment, downloaded once, so you need to be online.</li>
+      </ul>
+      <p class="fine">On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a project.</p>
+      <p class="act"><a class="btn primary" href="https://molda.luisg.me/install/">Get MOLDA</a> <a class="btn" href="https://molda.luisg.me/torno/">Read the manual</a> <a class="btn" href="https://github.com/luisg0nc/torno">See the source</a></p>
+    </div>
+    <div class="slot">
+      <figure class="piece socket" data-piece="molda" style="--w:260px">
+        <span class="molda-word">MOLDA</span>
+        <span class="jack" aria-hidden="true"><i></i></span>
+      </figure>
+    </div>
+  </section>
+
+</div>
 
 <section class="old" id="run" aria-labelledby="old-title">
-  <h2 id="old-title">Still using the old torno app?</h2>
-  <p>The standalone app gets no more updates. Its last release is on GitHub, under the tag
-    <code>standalone-final</code>.</p>
-  <p><a href="https://github.com/luisg0nc/torno/releases/tag/standalone-final">Get the last release of the old app</a></p>
-  <p>You can still read
-    <a href="https://github.com/luisg0nc/torno/blob/standalone-final/docs/manual.md">the manual for that version</a>.</p>
+  <div>
+    <h2 id="old-title">Still using the old torno app?</h2>
+    <p>The standalone app gets no more updates. Its last release is on GitHub, under the tag <code>standalone-final</code>.</p>
+    <p><a href="https://github.com/luisg0nc/torno/releases/tag/standalone-final">Get the last release of the old app</a>, or read <a href="https://github.com/luisg0nc/torno/blob/standalone-final/docs/manual.md">the manual for that version</a>.</p>
+  </div>
 </section>
 
+<!-- kin -->
+<section class="kin" aria-labelledby="kin-h">
+  <h2 id="kin-h">One bench, four toolkits.</h2>
+  <p>Each of MOLDA's toolkits has a page like this one. They keep MOLDA's ground and type, and each brings one colour and one drawn line of its own.</p>
+  <ul class="kin-row">
+    <li><span class="kin-tile" aria-current="page" style="--tk:#1D46B8">
+      <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" rx="16"/><g class="motif"><path d="M14 64H40V44H66V30H118V44H146"/><path d="M14 72H44V52H70V38H114V52H146"/><path d="M14 80H48V60H74V46H110V60H146"/></g></svg>
+      <b>torno</b><span>Parts, written in Python.</span><small>This page</small></span></li>
+    <li><a class="kin-tile" href="https://pino.luisg.me/" style="--tk:#17663A">
+      <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" rx="16"/><g class="motif"><path d="M12 22H60L84 46H148"/><path d="M12 40H50L74 64H148"/><path d="M12 58H38L56 76H100"/></g><g class="dots"><circle cx="148" cy="46" r="5"/><circle cx="148" cy="64" r="5"/><circle cx="100" cy="76" r="5"/></g></svg>
+      <b>pino</b><span>Circuit boards, built with KiCad.</span><small>pino.luisg.me</small></a></li>
+    <li><a class="kin-tile" href="https://limite.luisg.me/" style="--tk:#B93A1E">
+      <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" rx="16"/><g class="motif"><path d="M20 14V76"/><path d="M28 30C70 30 110 36 146 48"/><path d="M28 40C68 41 106 47 146 58"/><path d="M28 50C66 52 104 58 140 68"/><path d="M28 60C60 62 92 68 120 76"/></g></svg>
+      <b>limite</b><span>Strength checks of torno parts.</span><small>limite.luisg.me</small></a></li>
+    <li><a class="kin-tile" href="https://tunel.luisg.me/" style="--tk:#1F5F8B">
+      <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" rx="16"/><g class="motif"><path d="M10 26C50 26 60 16 80 16C100 16 110 26 150 26"/><path d="M10 44C46 44 56 32 80 32C104 32 114 44 150 44"/><path d="M10 62C46 62 60 72 80 72C100 72 114 62 150 62"/></g><g class="dots"><circle cx="80" cy="52" r="9"/></g></svg>
+      <b>tunel</b><span>Air round torno parts and through them.</span><small>tunel.luisg.me</small></a></li>
+    <li><a class="kin-tile molda" href="https://molda.luisg.me/">
+      <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" rx="16"/><g class="dots"><circle cx="32" cy="27" r="3"/><circle cx="56" cy="27" r="3"/><circle cx="80" cy="27" r="3"/><circle cx="104" cy="27" r="3"/><circle cx="128" cy="27" r="3"/><circle cx="32" cy="63" r="3"/><circle cx="56" cy="63" r="3"/><circle cx="104" cy="63" r="3"/><circle cx="128" cy="63" r="3"/></g><g class="motif"><path d="M32 45H66Q80 45 80 59V63"/></g></svg>
+      <b>MOLDA</b><span>The workbench they plug into.</span><small>molda.luisg.me</small></a></li>
+  </ul>
+</section>
+<!-- /kin -->
 </main>
 
 <footer class="foot">
-  <p>torno is open source under the
-    <a href="https://github.com/luisg0nc/torno/blob/main/LICENSE">Apache-2.0</a> licence.
-    <a href="https://github.com/luisg0nc/torno">Source on GitHub</a></p>
-  <p>The Claude Code mascot is Anthropic’s. MOLDA is not affiliated with Anthropic.</p>
+  <p>torno is a toolkit for <a href="https://molda.luisg.me/">MOLDA</a>. Apache-2.0. Source on <a href="https://github.com/luisg0nc/torno">github.com/luisg0nc/torno</a>.</p>
 </footer>
 </body>
 </html>
