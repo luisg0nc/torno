@@ -15,6 +15,12 @@ def main() -> int:
     import build123d
     import ocp_tessellate.convert  # noqa: F401
 
+    from .fonts import register_given
+
+    try:
+        register_given()  # the person's own fonts, in a container: before the workers are forked
+    except Exception as e:
+        print(f"the fonts handed to the engine could not be read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
     try:
         build123d.Text("warm", 10)  # loads the font machinery once, for all workers
     except Exception:

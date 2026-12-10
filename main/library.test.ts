@@ -148,6 +148,16 @@ describe("the library's process", () => {
     expect(engine.running).toBe(true)
   })
 
+  it('hands the host the reads its spec names, which a container mounts', async () => {
+    engine = new LibraryEngine({
+      engine: { start: (spec: RawSpec) => (starts.push(spec), testEngine.start({ ...spec, env: { ...spec.env, ELECTRON_RUN_AS_NODE: '1' } })) },
+      spec: () => ({ command: [process.execPath, FAKE, 'library'], reads: ['/usr/share/fonts'] }),
+      cwd: root
+    })
+    await engine.call({ op: 'search', query: 'screw', limit: 5 }, idle())
+    expect(starts[0]).toMatchObject({ reads: ['/usr/share/fonts'] })
+  })
+
   it('answers requests made together one at a time, each its own', async () => {
     const all = await Promise.all(['screw', 'nut', 'pipe', 'bearing'].map((query) => library.search(query, { limit: 5, signal: idle() })))
     expect(all.map(({ entries }) => entries[0]?.id)).toEqual(['fastener/SocketHeadCapScrew', 'fastener/HexNut', 'pipe/Pipe', 'bearing/SingleRowDeepGrooveBallBearing'])

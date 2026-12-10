@@ -1,14 +1,17 @@
 // torno's main side: the kind of item it makes, the tool that measures one, its areas, what it adds to each prompt,
-// and what it needs on this computer. Its engine is the Python package in `engine/`.
+// and what it needs on this computer. Its engine is the Python package in `engine/`, run on this computer or, where the
+// person chose it in MOLDA's Toolkits room, in the image `engine/Containerfile` makes.
 
+import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { MainHost, ReadinessCheck } from '@molda/sdk'
+import { containerChecks, type MainHost, type ReadinessCheck } from '@molda/sdk'
 import { tornoApi } from './api'
 import { registerChecks } from './checks'
 import type { TornoCtx } from './context'
 import { registerDimensions } from './dimensions'
 import { Engines } from './engines'
 import { registerExports } from './exports'
+import { fontFolders, fontReads } from './fonts'
 import { type EngineSpec, Kernel } from './kernel'
 import { partKind } from './kind'
 import { registerLibrary } from './library'
@@ -46,19 +49,25 @@ const standIn = (): string | undefined => (process.env.MOLDA_TEST === '1' ? proc
 export function activate(host: MainHost): void {
   const project = join(host.toolkit.dir, ENGINE)
   const stand = standIn()
+  /** Whether the engines run in a container now (MOLDA 1.2): asked at each start, since the person may change it. */
+  const contained = (): boolean => host.engine.where?.() === 'container'
   /**
-   * What the engine is run with. With nothing synced, a build never downloads anything: until the environment is made,
-   * by the person's action (`ready.ts`), the app refuses, in words. `process.execPath` is the app's own Electron, which
-   * runs as Node when told to.
+   * A Python module of the engine, run by the host. With nothing synced, a build never downloads anything: until the
+   * environment is made, by the person's action (`ready.ts`), the app refuses, in words. In a container the engine is
+   * also handed this computer's font folders, so that a model that names a font finds it there as it does here.
    */
-  const spec = (): EngineSpec =>
-    stand
-      ? { command: [process.execPath, stand], env: { ELECTRON_RUN_AS_NODE: '1' } }
-      : host.engine.python({ project: ENGINE, module: MODULE, sync: false })
+  const python = (module: string): EngineSpec => {
+    const spec = host.engine.python({ project: ENGINE, module, sync: false })
+    if (!contained()) return spec
+    const fonts = fontReads(fontFolders({ home: homedir(), ...(process.env.XDG_DATA_HOME ? { xdgDataHome: process.env.XDG_DATA_HOME } : {}) }))
+    return { ...spec, env: { ...spec.env, ...fonts.env }, reads: [...(spec.reads ?? []), ...fonts.reads] }
+  }
+  /** What the engine is run with. `process.execPath` is the app's own Electron, which runs as Node when told to. */
+  const spec = (): EngineSpec => (stand ? { command: [process.execPath, stand], env: { ELECTRON_RUN_AS_NODE: '1' } } : python(MODULE))
   /** Why the environment could not be made the last time it was tried. */
   let failed: string | undefined
 
-  const startEngine = (): Kernel => new Kernel({ engine: host.engine, spec, cwd: project })
+  const startEngine = (): Kernel => new Kernel({ engine: host.engine, spec, cwd: project, contained })
   const engines = new Engines(startEngine)
   pools.add(engines)
   // The library's own process: it is started by the first search or picture, and not before.
@@ -67,7 +76,7 @@ export function activate(host: MainHost): void {
     spec: () =>
       stand
         ? { command: [process.execPath, stand, 'library'], env: { ELECTRON_RUN_AS_NODE: '1' } }
-        : host.engine.python({ project: ENGINE, module: LIBRARY_MODULE, sync: false }),
+        : python(LIBRARY_MODULE),
     cwd: project
   })
   libraries.add(library)
@@ -109,10 +118,14 @@ export function activate(host: MainHost): void {
   }
 
   host.readiness.register(
-    async () =>
-      stand
-        ? [currentCheck(true, true, true), ...(await standInReady())]
-        : checkReady({ uv: await host.engine.uv(), environment: await host.engine.environment(), probe, failed }),
+    async () => {
+      if (stand) return [currentCheck(true, true, true), ...(await standInReady())]
+      // In a container Docker or Podman and the image are asked about in place of uv and the environment, and the
+      // action that makes the environment gets the image: `host.engine.sync` pulls it there.
+      const container = await containerChecks(host, { imageAction: MAKE })
+      if (container.length > 0) return checkReady({ uv: { found: false }, environment: { made: false, current: false, dir: '' }, probe, failed, container })
+      return checkReady({ uv: await host.engine.uv(), environment: await host.engine.environment(), probe, failed })
+    },
     { optional: OPTIONAL }
   )
   host.readiness.onAction(MAKE, async (say, signal) => {

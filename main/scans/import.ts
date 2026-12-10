@@ -5,11 +5,11 @@
 
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, join, relative, sep } from 'node:path'
 import type { Engine, ItemInfo, JobEnd, ProjectRef, Vec3 } from '@molda/sdk'
 import type { TornoCtx } from '../context'
-import { missingBeside } from './copy'
+import { besideOf, missingBeside } from './copy'
 import { type Imported, readScanJson, readSettings, scanDir, type ScanUnit, type ScanUp, shownSource, sourcePath, writeWhole } from './kind'
 
 export const SCAN_FORMATS = ['.glb', '.gltf', '.obj', '.ply', '.stl'] as const
@@ -217,15 +217,37 @@ function command(ctx: TornoCtx, args: string[]): { command: string[]; env: Recor
   return ctx.host.engine.python({ project: ENGINE, module: MODULE, args, sync: false })
 }
 
+const under = (folder: string, path: string): boolean => {
+  const way = relative(folder, path)
+  return way === '' || (way !== '..' && !way.startsWith(`..${sep}`))
+}
+
+/**
+ * What an engine in a container (MOLDA 1.2) needs to read the mesh at `source`: the mesh by its real path, and outside
+ * the project, which is mounted, the mesh and the files beside it that it names and that are there, each to be mounted
+ * at its own path. Read by their real paths, since MOLDA mounts no path with a link on the way, and a link in the project
+ * that leads out of it leads nowhere in the container.
+ */
+export async function importReads(project: ProjectRef, source: string): Promise<{ source: string; reads: string[] }> {
+  const real = await realpath(source)
+  if (under(await realpath(project.dir), real)) return { source: real, reads: [] }
+  const ending = extname(real).toLowerCase()
+  // Only these name files beside them (`copy.ts`); their bytes are read here only to find the names.
+  if (ending !== '.obj' && ending !== '.gltf' && ending !== '.ply') return { source: real, reads: [real] }
+  const { files } = await besideOf(real, await readFile(real))
+  return { source: real, reads: [real, ...files.map((one) => join(dirname(real), ...one.path.split('/')))] }
+}
+
 /** Runs the import once. `signal` and the time limit end the process; each rejects in words. */
-async function run(ctx: TornoCtx, args: string[], say: (line: string) => void, signal: AbortSignal, timeoutMs: number): Promise<Reply> {
+async function run(ctx: TornoCtx, args: string[], reads: string[], say: (line: string) => void, signal: AbortSignal, timeoutMs: number): Promise<Reply> {
   signal.throwIfAborted()
   const spec = command(ctx, args)
   // No bytecode: nothing is written but under torno's storage.
   const proc: Engine = ctx.host.engine.start({
     command: spec.command,
     cwd: join(ctx.host.toolkit.dir, ENGINE),
-    env: { ...spec.env, PYTHONDONTWRITEBYTECODE: '1' }
+    env: { ...spec.env, PYTHONDONTWRITEBYTECODE: '1' },
+    ...(reads.length > 0 ? { reads } : {})
   })
   let out = ''
   proc.stdout.on('data', (chunk: Buffer) => (out = (out + chunk.toString('utf8')).slice(-OUTPUT_KEPT)))
@@ -290,10 +312,12 @@ async function importScan(
     const unit = settings.unit ?? made.unit
     const up = settings.up ?? made.up
     say(`Reading ${basename(source)}`)
-    const args = ['import', ...(unit ? ['--unit', unit] : []), ...(up ? ['--up', up] : []), source, next]
+    // In a container the engine is handed the mesh by its real path, which it is mounted at.
+    const given = ctx.host.engine.where?.() === 'container' ? await importReads(project, source) : { source, reads: [] }
+    const args = ['import', ...(unit ? ['--unit', unit] : []), ...(up ? ['--up', up] : []), given.source, next]
     // The process is handed the whole path, and its words may hold it.
-    const reply = await run(ctx, args, say, signal, timeoutMs).catch((e: unknown) => {
-      throw new Error((e instanceof Error ? e.message : String(e)).replaceAll(source, shown.path))
+    const reply = await run(ctx, args, given.reads, say, signal, timeoutMs).catch((e: unknown) => {
+      throw new Error((e instanceof Error ? e.message : String(e)).replaceAll(given.source, shown.path).replaceAll(source, shown.path))
     })
     const missing = await missingBeside(source)
     const { glb, bbox } = glbOf(await readFile(next))

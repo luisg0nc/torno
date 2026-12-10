@@ -19,6 +19,9 @@ you can check a part against, either scanned with a phone or a 3D scanner or mod
 
 You don't need to install Python or build123d yourself. uv takes care of both.
 
+On x86-64 Linux you can run the engine in a container instead, with Docker or Podman and no uv. Its image is about 435
+MB to download.
+
 On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a project.
 torno wants about 4 GiB free for that.
 
@@ -33,6 +36,20 @@ A model can also use bd_warehouse's library of screws, bearings, flanges, pipes,
 If the setup fails, the check says why. When you're offline, connect and press "Make it now" again. After an update of
 MOLDA, a check may say the environment was made for an older version. The old one may still work. To update it, press
 the button on that check.
+
+### In a container
+
+1. In the Toolkits room, under torno, choose "In a container". It's there when Docker or Podman is found.
+2. Press "Get the image, about 435 MB". MOLDA shows what the download prints, and you can cancel it.
+3. torno reads "Ready" once the image is here and the engine starts in it. The engine's check ends with "in the image".
+
+The engine then runs as you, with no network, and sees only the open project, torno's own folders and what it is
+handed. It is handed the font folders of your computer, so a model that names a font by its family gets the same font
+as when it runs without a container. A mesh left outside the project is handed over too, with the files it names. A
+font folder that is a symbolic link isn't handed over.
+
+If the engine doesn't start in the image, the check says why. Nothing you install fixes that, since all of it came with
+the image: choose "On this computer" instead. After an update of torno, the check may ask you to get its new image.
 
 A new project starts with torno switched on if it is ready. You can switch it on or off for each project. A chat that
 is already running keeps the toolkits it started with.

@@ -113,9 +113,9 @@ export class LibraryEngine {
     if (!this.proc) {
       let proc: Engine
       try {
-        const { command, env } = this.opts.spec()
+        const { command, env, reads } = this.opts.spec()
         // No bytecode: Python would write __pycache__ beside a shelf part it imports for its picture.
-        proc = this.opts.engine.start({ command, cwd: this.opts.cwd, env: { ...env, PYTHONDONTWRITEBYTECODE: '1' } })
+        proc = this.opts.engine.start({ command, cwd: this.opts.cwd, env: { ...env, PYTHONDONTWRITEBYTECODE: '1' }, ...(reads ? { reads } : {}) })
       } catch (e) {
         throw new LibraryError('not_ready', words(e))
       }

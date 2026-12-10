@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { ReadinessCheck } from '@molda/sdk'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { checkReady, MAKE, OPTIONAL, type ReadyDeps } from './ready'
 
@@ -145,5 +146,69 @@ describe('checkReady', () => {
 
   it('counts a uv that does not say its version as there', async () => {
     expect((await checkReady(deps({ uv: { found: true } })))[0]).toEqual({ id: 'uv', label: 'uv', ok: true })
+  })
+
+  describe('in a container', () => {
+    // What the SDK's containerChecks answers, as a host of 1.2 gives it.
+    const docker: ReadinessCheck = { id: 'container', label: 'Docker is here', ok: true, found: '29.8.1' }
+    const image: ReadinessCheck = { id: 'image', label: "The engine's image is here", ok: true, found: '1,330 MB' }
+    const notHere: ReadinessCheck = {
+      id: 'image',
+      label: "The engine's image is not here yet",
+      ok: false,
+      fix: 'The image is not here yet: press Get the image.',
+      action: { id: MAKE, label: 'Get the image, about 420 MB' },
+      setup: true,
+      waitsFor: 'container'
+    }
+    const down: ReadinessCheck = { id: 'container', label: 'Docker does not answer', ok: false, fix: 'Docker does not answer.' }
+    /** uv and the environment are what the host says natively: in a container they are not read. */
+    const contained = (over: Partial<ReadyDeps> = {}): ReadyDeps => deps({ uv: { found: false }, environment: notMade(), container: [docker, image], ...over })
+
+    it('asks nothing of uv or of an environment of its own, and starts the engine in the image', async () => {
+      expect(await checkReady(contained())).toStrictEqual([
+        docker,
+        image,
+        { id: 'environment-current', label: 'Python environment is up to date', ok: true },
+        { id: 'engine', label: 'Engine', ok: true, found: 'build123d 0.13.0, Python 3.12.4, in the image' }
+      ])
+    })
+
+    it('with no image yet, starts no engine, and has the rest wait for the image', async () => {
+      const probe = vi.fn()
+      expect(await checkReady(contained({ container: [docker, notHere], probe }))).toStrictEqual([
+        docker,
+        notHere,
+        { id: 'environment-current', label: "Python environment's version is not known yet", ok: false, fix: 'It is looked at once the image is here.', waitsFor: 'image' },
+        { id: 'engine', label: 'Engine', ok: false, fix: 'It starts once the image is here.', waitsFor: 'image' }
+      ])
+      expect(probe).not.toHaveBeenCalled()
+    })
+
+    it('with no runtime that answers, waits for it', async () => {
+      const checks = await checkReady(contained({ container: [down] }))
+      expect(checks.find((one) => one.id === 'engine')).toMatchObject({ ok: false, fix: 'It starts once Docker or Podman answers.', waitsFor: 'container' })
+    })
+
+    it('answers the optional check in every state', async () => {
+      for (const container of [[docker, image], [docker, notHere], [down]]) {
+        expect((await checkReady(contained({ container }))).map((one) => one.id)).toContain('environment-current')
+      }
+    })
+
+    it('says why the image could not be got the last time', async () => {
+      const checks = await checkReady(contained({ container: [docker, notHere], failed: 'manifest unknown' }))
+      expect(checks[1]).toStrictEqual({ ...notHere, fix: 'The image could not be got: manifest unknown' })
+    })
+
+    it('says an engine that does not start in the image in its own words, and sends no one to make an environment', async () => {
+      const probe = async (): Promise<never> => Promise.reject(new Error('Traceback (most recent call last):\nModuleNotFoundError: no module named OCP'))
+      expect((await checkReady(contained({ probe })))[3]).toStrictEqual({
+        id: 'engine',
+        label: 'Engine',
+        ok: false,
+        fix: "Did not start in the engine's image: ModuleNotFoundError: no module named OCP. Nothing to install mends it, since it all came with the image: run the engine on this computer instead, in the Toolkits room."
+      })
+    })
   })
 })

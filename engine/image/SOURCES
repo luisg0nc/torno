@@ -1,0 +1,52 @@
+The image of torno's engine, and where the source of each program in it is
+
+This image is an aggregate. torno's own code is not in it: MOLDA mounts the toolkit's folder and runs the engine from
+there. Each program below is carried as its makers built it, unchanged.
+
+The base image
+
+  ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+  Canonical's Ubuntu 24.04, by its digest, with python3, libgl1 and libx11-6 and what they depend on.
+
+Open CASCADE Technology 8.0.1, LGPL-2.1 with the Open CASCADE exception: /licenses/LGPL-2.1 and
+/licenses/OCCT_LGPL_EXCEPTION.txt
+
+  The libTK*.so libraries in /opt/venv/lib/python3.12/site-packages/cadquery_ocp_novtk.libs, from the wheel
+  cadquery-ocp-novtk 8.0.1.1.0 on PyPI, as engine/uv.lock pins it. build123d is based on facilities provided by the
+  Open CASCADE Technology software.
+  Source: https://github.com/Open-Cascade-SAS/OCCT, tag V8_0_1,
+  https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.tar.gz
+  The bindings that load it (OCP, Apache-2.0): https://github.com/CadQuery/OCP, tag 8.0.1.1.
+
+Libraries carried in the same wheel, beside Open CASCADE
+
+  LibRaw 0.19 (LGPL-2.1 or CDDL-1.0), FreeImage 3.17.0 (GPL-2.0, GPL-3.0 or the FreeImage Public License), FreeType
+  (the FreeType License or GPL-2.0), fontconfig (MIT), libgomp (GPL-3.0 with the GCC Runtime Library Exception), and
+  libjpeg, libpng, libtiff, libwebp, OpenJPEG, OpenEXR, JasPer, LittleCMS, liblzma, libbz2, libuuid and fmt under
+  permissive licences. Each is the file named after it in cadquery_ocp_novtk.libs.
+  Source: the release of each named by its version in the file's name, from its project, and the build that made the
+  wheel: https://github.com/CadQuery/ocp-build-system, tag v8.0.1.1.0.
+
+The GCC runtime libraries in other wheels
+
+  libgfortran, libquadmath and libgomp in numpy.libs, scipy.libs and scikit_learn.libs: GPL-3.0 with the GCC Runtime
+  Library Exception (/licenses/GPL-3.0). Source: https://gcc.gnu.org, the GCC release of each library's version.
+
+The Python packages in /opt/venv
+
+  Each with its version in python-packages.txt, as engine/uv.lock pins them, from PyPI: the source of each is on its
+  page there, https://pypi.org/project/<name>/<version>/. Each one's licence is in its folder <name>-<version>.dist-info
+  under /opt/venv/lib/python3.12/site-packages. certifi is under MPL-2.0 (/licenses/MPL-2.0), and its source is the
+  files of its folder there.
+
+The Ubuntu packages
+
+  Every Debian package in the image, with its version and its source package's name and version, is in packages.txt.
+  Its licence is in /usr/share/doc/<package>/copyright. Python, the C library, Mesa and LLVM are among them. The source
+  of each, by the source package's name and version in packages.txt:
+
+    apt-get source <source package>=<version>
+
+  from Ubuntu's archive (https://launchpad.net/ubuntu/+source/<source package>).
+
+GPL-2.0 is at /licenses/GPL-2.0. To ask for any of these sources, open an issue at https://github.com/luisg0nc/torno.
