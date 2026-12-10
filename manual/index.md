@@ -19,7 +19,7 @@ you can check a part against, either scanned with a phone or a 3D scanner or mod
 
 You don't need to install Python or build123d yourself. uv takes care of both.
 
-On x86-64 Linux you can run the engine in a container instead, with Docker or Podman and no uv. Its image is about 435
+On x86-64 Linux you can run the engine in a container instead, with Docker or Podman and no uv. Its image is about 425
 MB to download.
 
 On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a project.
