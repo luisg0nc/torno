@@ -190,6 +190,8 @@ export function isBusy(e: unknown): boolean {
 export interface EngineSpec {
   command: string[]
   env?: Record<string, string>
+  /** Whole paths the engine reads outside what MOLDA mounts, where it runs in a container (`fonts.ts`). Natively nothing. */
+  reads?: string[]
 }
 
 export interface KernelOptions {
@@ -198,6 +200,11 @@ export interface KernelOptions {
   /** What to run. Asked before every start: it throws, in words, why the engine may not be started now. */
   spec: () => EngineSpec
   cwd: string
+  /**
+   * Whether the engine runs in a container now. One that was ready and exits is then not started again until it is next
+   * needed: the host ends a container's engine when the project it mounts closes, and one started then would mount none.
+   */
+  contained?: () => boolean
   buildTimeoutMs?: number
   /** Of every query but an export, which has `EXPORT_TIMEOUT_MS`. */
   queryTimeoutMs?: number
@@ -234,6 +241,8 @@ export class Kernel {
   private nextId = 1
   private lastBuilt: string | null = null
   private heardReady = false
+  /** Some process of it has said it was ready. */
+  private wasReady = false
   private dropped = false
   private lastExitAt: number | null = null
   private disposed: Promise<void> | null = null
@@ -426,9 +435,9 @@ export class Kernel {
   private start(): string | null {
     let proc: Engine
     try {
-      const { command, env } = this.opts.spec()
+      const { command, env, reads } = this.opts.spec()
       // No bytecode: Python would write __pycache__ beside every model it imports, in the item's folder.
-      proc = this.opts.engine.start({ command, cwd: this.opts.cwd, env: { ...env, PYTHONDONTWRITEBYTECODE: '1' } })
+      proc = this.opts.engine.start({ command, cwd: this.opts.cwd, env: { ...env, PYTHONDONTWRITEBYTECODE: '1' }, ...(reads ? { reads } : {}) })
     } catch (e) {
       return words(e)
     }
@@ -467,7 +476,7 @@ export class Kernel {
       error?: EngineError
     }
     if (reply.event === 'ready') {
-      this.heardReady = true
+      this.heardReady = this.wasReady = true
       return this.readyResolve({ versions: reply.versions ?? {} })
     }
     if (reply.event !== undefined) return
@@ -515,6 +524,7 @@ export class Kernel {
     this.lastBuilt = null
     if (this.disposed) return
     this.failPending('crash', said || `the engine exited${code === null ? '' : ` with status ${code}`}`)
+    if (this.wasReady && this.opts.contained?.()) return
     const now = Date.now()
     const again = this.lastExitAt !== null && now - this.lastExitAt < RESTART_WINDOW_MS
     this.lastExitAt = now
