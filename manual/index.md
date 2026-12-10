@@ -40,7 +40,7 @@ the button on that check.
 ### In a container
 
 1. In the Toolkits room, under torno, choose "In a container". It's there when Docker or Podman is found.
-2. Press "Get the image, about 435 MB". MOLDA shows what the download prints, and you can cancel it.
+2. Press "Get the image, about 425 MB". MOLDA shows what the download prints, and you can cancel it.
 3. torno reads "Ready" once the image is here and the engine starts in it. The engine's check ends with "in the image".
 
 The engine then runs as you, with no network, and sees only the open project, torno's own folders and what it is

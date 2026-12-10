@@ -23,7 +23,7 @@
   "skill": "skill",
   "container": {
     "image": "ghcr.io/luisg0nc/torno-engine",
-    "digests": { "linux/amd64": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
-    "megabytes": 435
+    "digests": { "linux/amd64": "sha256:dcdc973338fdc4f72903968a50fc9e7dd84944b04356581c825b1b722c2765f8" },
+    "megabytes": 425
   }
 }
