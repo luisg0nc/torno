@@ -77,7 +77,7 @@ strong enough, there is [limite](https://github.com/luisg0nc/limite).
 - [uv](https://docs.astral.sh/uv/), which makes the Python environment for torno's engine. The MOLDA package comes
   with uv. If you run MOLDA from source, install uv yourself.
 - About 900 MB for that environment, downloaded once, so you need to be online.
-- Or, on x86-64 Linux, Docker or Podman in place of uv, to run the engine in a container. Its image is about 435 MB to
+- Or, on x86-64 Linux, Docker or Podman in place of uv, to run the engine in a container. Its image is about 425 MB to
   download.
 - On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a
   project. torno wants about 4 GiB free for that.
@@ -104,7 +104,7 @@ The [manual](https://molda.luisg.me/torno/) follows this part from the first mes
 ### In a container
 
 On x86-64 Linux, torno's engine can run in a container. Under torno in the Toolkits room, choose "In a container",
-then press "Get the image, about 435 MB". This needs Docker or Podman, and no uv or Python.
+then press "Get the image, about 425 MB". This needs Docker or Podman, and no uv or Python.
 
 The image has Ubuntu 24.04's Python, the engine's Python environment with build123d on OpenCascade, and the two
 system libraries OpenCascade loads. torno's own code isn't in it: MOLDA mounts the toolkit's folder. MOLDA runs the
