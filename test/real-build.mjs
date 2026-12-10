@@ -1,27 +1,52 @@
 // A check by hand against the real engine, which no test and no CI job runs: the torno-model skill's `example.py` is built through `Kernel`,
 // and the `.glb` and the ref map are held to what the app draws and picks by. Then two folders are built at once, in one
-// engine and in two, which is why `engines.ts` gives each item its own.
+// engine and in two, which is why `engines.ts` gives each item its own. Last, a model that names a font of this computer
+// by its family is built with that very file.
 //
 // The environment is made first, in the checkout, with uv's cache under the system's temporary folder. From the
-// repository root:
+// repository's root:
 //
 //   export UV_CACHE_DIR=<a folder under the temporary folder>
-//   export UV_PROJECT_ENVIRONMENT="$PWD/toolkits/torno/engine/.venv"
-//   uv sync --frozen --no-install-project --project toolkits/torno/engine
-//   node toolkits/torno/test/real-build.mjs
+//   export UV_PROJECT_ENVIRONMENT="$PWD/engine/.venv"
+//   uv sync --frozen --no-install-project --project engine
+//   node test/real-build.mjs
+//
+// With `--image <image>`, each engine runs in that image of `engine/Containerfile` instead, as MOLDA runs it: one
+// container for each engine process, as the person's own user, with no network, the toolkit's folder and the items'
+// folder read only and torno's own folder beside them read-write, each at its own path, and this computer's font
+// folders read only, as `main/fonts.ts` names them. Docker runs it, or the program TORNO_RUNTIME names (podman, or a
+// script that passes on to Docker). Where UV_PROJECT_ENVIRONMENT is set too, the model with a font is built on this
+// computer as well, and the two have to be the same.
+//
+//   docker build -f engine/Containerfile --build-arg LOCK_SHA256="$(sha256sum engine/uv.lock | cut -d' ' -f1)" -t torno-engine:dev .
+//   node test/real-build.mjs --image torno-engine:dev
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build as bundle } from 'esbuild'
 
+const USAGE = 'usage: node test/real-build.mjs [--image <image>]'
+const argv = process.argv.slice(2)
+const image = argv[0] === '--image' && argv[1] ? argv[1] : null
+assert(argv.length === (image ? 2 : 0), USAGE)
+
 const toolkit = fileURLToPath(new URL('..', import.meta.url))
-const project = join(toolkit, 'engine')
-assert(process.env.UV_PROJECT_ENVIRONMENT, 'set UV_PROJECT_ENVIRONMENT to the environment made for this check')
+const engineDir = join(toolkit, 'engine')
+const native = process.env.UV_PROJECT_ENVIRONMENT
+assert(image || native, 'set UV_PROJECT_ENVIRONMENT to the environment made for this check, or name an image with --image')
 
 const work = await mkdtemp(join(tmpdir(), 'molda-real-build-'))
+/** The items' folders, as a project's are, and torno's own folder in it, as MOLDA gives a toolkit one. */
+const items = join(work, 'project')
+const own = join(items, '.molda', 'torno')
+const home = join(work, 'home')
+await mkdir(own, { recursive: true })
+await mkdir(home)
 /** One of the toolkit's modules of TypeScript, as one file Node reads. */
 async function load(name) {
   const outfile = join(work, `${name}.mjs`)
@@ -31,17 +56,59 @@ async function load(name) {
 const { Kernel } = await load('kernel')
 // In place of the app's `host.engine.start`.
 const { testEngine } = await load('testEngine')
+const { fontFolders, fontReads } = await load('fonts')
+const folders = fontFolders({ home: homedir(), ...(process.env.XDG_DATA_HOME ? { xdgDataHome: process.env.XDG_DATA_HOME } : {}) })
 
 // As `host.engine.python` answers it with `sync: false`.
-const spec = () => ({
-  command: ['uv', 'run', '--no-sync', '--project', project, 'python', '-m', 'torno_kernel'],
-  env: { UV_PROJECT_ENVIRONMENT: process.env.UV_PROJECT_ENVIRONMENT, PYTHONPATH: join(project, 'src'), UV_OFFLINE: '1' }
+const nativeSpec = () => ({
+  command: ['uv', 'run', '--no-sync', '--project', engineDir, 'python', '-m', 'torno_kernel'],
+  env: { UV_PROJECT_ENVIRONMENT: native, PYTHONPATH: join(engineDir, 'src'), UV_OFFLINE: '1' }
 })
-const start = () => new Kernel({ engine: testEngine, spec, cwd: project })
+
+/** As MOLDA's would answer in a container, with the font folders `index.ts` adds. */
+const imageSpec = () => {
+  const fonts = fontReads(folders)
+  return { command: ['/opt/venv/bin/python', '-m', 'torno_kernel'], env: { PYTHONPATH: join(engineDir, 'src'), ...fonts.env }, reads: fonts.reads }
+}
+
+const runtime = process.env.TORNO_RUNTIME || 'docker'
+/** The containers started, by name, each removed at the end whatever became of it. */
+const containers = []
+/** `host.engine.start` as MOLDA's is in a container: the command run in the image, one container for each process. */
+const contained = {
+  start({ command, cwd, env = {}, reads = [] }) {
+    const name = `torno-real-build-${process.pid}-${containers.length + 1}`
+    containers.push(name)
+    const mounts = [
+      [toolkit, 'ro'],
+      [items, 'ro'],
+      [own, 'rw'],
+      [home, 'rw'],
+      ...reads.map((path) => [path, 'ro'])
+    ]
+    const whole = { HOME: home, XDG_CACHE_HOME: join(home, '.cache'), XDG_CONFIG_HOME: join(home, '.config'), XDG_DATA_HOME: join(home, '.local', 'share'), ...env }
+    const run = [
+      runtime, 'run', '--rm', '-i', '--init', '--pull', 'never', '--name', name,
+      ...(basename(runtime) === 'podman' ? ['--userns=keep-id'] : ['--user', `${process.getuid()}:${process.getgid()}`]),
+      '--network', 'none',
+      '--security-opt', 'label=disable',
+      ...mounts.flatMap(([path, mode]) => ['-v', `${path}:${path}:${mode}`]),
+      ...Object.keys(whole).sort().flatMap((key) => ['-e', `${key}=${whole[key]}`]),
+      '--workdir', cwd,
+      image,
+      ...command
+    ]
+    return testEngine.start({ command: run, cwd: work })
+  }
+}
+
+const spec = image ? imageSpec : nativeSpec
+const start = () => new Kernel({ engine: image ? contained : testEngine, spec, cwd: engineDir })
+if (image) console.log(`in the image ${image}, with ${runtime}`)
 
 /** A folder of an item with the skill's example as its model. */
 async function item(name) {
-  const dir = join(work, name)
+  const dir = join(items, name)
   await mkdir(dir)
   await copyFile(join(toolkit, 'skill', 'torno-model', 'example.py'), join(dir, `${name}.py`))
   return dir
@@ -117,7 +184,7 @@ try {
   assert.deepEqual(described.axis, null)
 
   // A hole's wall tells the axis it turns about, and has no outline.
-  const drilled = join(work, 'drilled')
+  const drilled = join(items, 'drilled')
   await mkdir(drilled)
   await writeFile(join(drilled, 'drilled.py'), 'from build123d import Box, Cylinder, Pos\n\nplate = Box(40, 30, 5) - Pos(7, -4, 0) * Cylinder(2, 20)\n')
   const third = start()
@@ -137,7 +204,7 @@ try {
 
   // A model with groups: a node for each group with its parts under it, the ref map naming it by a rest no part has, and
   // every part's refs as they are with no groups.
-  const grouped = join(work, 'grouped')
+  const grouped = join(items, 'grouped')
   await mkdir(grouped)
   const model = (groups) =>
     [
@@ -167,7 +234,7 @@ try {
   assert.equal(inGlb.nodes[group].mesh, undefined, 'a group has no mesh of its own')
   assert.deepEqual(inGlb.scenes[0].nodes.map((i) => inGlb.nodes[i].name), ['flat-parts/*', 'key'])
   assert.equal(ranges.nodes['flat-parts/*'], 'flat-parts/*')
-  const alone = join(work, 'alone')
+  const alone = join(items, 'alone')
   await mkdir(alone)
   await writeFile(join(alone, 'alone.py'), model(false))
   const lonely = start()
@@ -179,7 +246,7 @@ try {
   console.log(`groups: ${JSON.stringify(together.scene.groups)}; nodes ${inGlb.nodes.map((node) => node.name)}; ${ranges.ranges.length} face ranges as with no groups`)
 
   // A model with Params and checks: overrides, what the build tells of both, and a trial that keeps nothing.
-  const sized = join(work, 'sized')
+  const sized = join(items, 'sized')
   await mkdir(sized)
   await writeFile(
     join(sized, 'sized.py'),
@@ -236,7 +303,7 @@ try {
     const asked = { format, layout: 'assembly', parts: ['the-block'] }
     const { result: made, blob: file } = await fourth.queryFile('export', asked, { dir: sized })
     assert.equal(made.bytes, file.length)
-    const path = join(work, `block.${format}`)
+    const path = join(own, `block.${format}`)
     await writeFile(path, file)
     const said = await fourth.query('export_check', { ...asked, path }, { dir: sized })
     assert(said.passed, said.problems.join(' '))
@@ -251,7 +318,7 @@ try {
 
   // A model of two layouts, the torno-model skill's box and lid, laid out as printed: the lid by the way down making.json
   // would say of it as assembled, the tub as printables(p) has it.
-  const lidded = join(work, 'lidded')
+  const lidded = join(items, 'lidded')
   await mkdir(lidded)
   const skill = await readFile(join(toolkit, 'skill', 'torno-model', 'SKILL.md'), 'utf8')
   const template = /\n## Template\r?\n[\s\S]*?```py\w*\r?\n([\s\S]*?)```/.exec(skill)[1]
@@ -281,10 +348,10 @@ try {
   console.log(`as printed: ${printed.length} bytes, ${spans.map((one, i) => `${pieces.nodes[i].name} ${one.min.map((n) => n.toFixed(1))} to ${one.max.map((n) => n.toFixed(1))}`).join('; ')}`)
 
   // A part reads another item: its solids as its newest good build wrote them, in that item's own frame.
-  const source = join(work, 'source')
+  const source = join(items, 'source')
   await mkdir(source)
   await writeFile(join(source, 'source.py'), 'from dataclasses import dataclass\nfrom build123d import Box, Pos\n\n@dataclass(frozen=True)\nclass Params:\n    x: float = 1\n\ndef assembly(p):\n    return {"block": Pos(30, 0, 5) * Box(20, 10, 4)}\n')
-  const reader = join(work, 'reader')
+  const reader = join(items, 'reader')
   await mkdir(reader)
   await writeFile(
     join(reader, 'reader.py'),
@@ -294,7 +361,7 @@ try {
   engines.push(seen)
   const made = await seen.build(source, 'source.py', never)
   assert(made.ok, how(made))
-  const kept = join(work, 'source-build', 'solids')
+  const kept = join(own, 'source-build', 'solids')
   console.log('solids:', JSON.stringify(await seen.query('solids', { layout: made.scene.layout, dir: kept }, { dir: source })), JSON.stringify((await readdir(kept)).sort()))
   const reading = start()
   engines.push(reading)
@@ -324,8 +391,69 @@ try {
   const apart = await Promise.all([engine.build(lid, 'lid.py', never), other.build(tray, 'tray.py', never)])
   console.log(`two folders at once in TWO engines: lid ${how(apart[0])}; tray ${how(apart[1])}`)
   assert(apart.every((one) => one.ok))
+
+  // Models that name a font of this computer by its family: one of the person's own, which in a container the engine
+  // registers itself, and one of the system's, which the image's fontconfig finds. The model fails where another file
+  // is used. A model must come out the same natively and in the image: the same part, or the same failure past the font.
+  const fonts = [firstFont(folders.own), firstFont(folders.system)].filter(Boolean)
+  if (fonts.length === 0) console.log('fonts: none on this computer, so no model names one')
+  const there = image && native ? new Kernel({ engine: testEngine, spec: nativeSpec, cwd: engineDir }) : null
+  if (there) engines.push(there)
+  const writer = start()
+  engines.push(writer)
+  for (const [n, font] of fonts.entries()) {
+    const lettered = join(items, `lettered-${n + 1}`)
+    await mkdir(lettered)
+    await writeFile(join(lettered, 'lettered.py'), letteredModel(font))
+    const outcome = (result) => (result.ok ? `${result.scene.parts[0].volume.toFixed(6)} mm3, box ${JSON.stringify(result.scene.parts[0].bbox)}` : how(result))
+    const here = await writer.build(lettered, 'lettered.py', never)
+    assert(here.ok || !/ was built with /.test(here.error.message), `${font}: ${how(here)}`)
+    console.log(`font: ${font} by its family: ${outcome(here)}`)
+    if (there) {
+      const natively = await there.build(lettered, 'lettered.py', never)
+      assert.equal(outcome(here), outcome(natively), `${font}: in the image, then on this computer`)
+      console.log('  the same on this computer')
+    }
+  }
   console.log('PASS')
 } finally {
   await Promise.all(engines.map((one) => one.dispose()))
+  // A container its client left behind, if any.
+  if (containers.length > 0) spawnSync(runtime, ['rm', '-f', ...containers], { stdio: 'ignore' })
   await rm(work, { recursive: true, force: true })
+}
+
+/**
+ * A font file of TrueType or OpenType in the folders or below them: the first by name that says it is the Regular face,
+ * which a family alone names, else the first by name, in the order of the folders.
+ */
+function firstFont(roots) {
+  const files = (folder) =>
+    (existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)) : []).flatMap((entry) => {
+      const path = join(folder, entry.name)
+      if (entry.isFile() && /\.(ttf|otf)$/i.test(entry.name)) return [path]
+      return entry.isDirectory() ? files(path) : []
+    })
+  for (const root of roots) {
+    const found = files(root)
+    const regular = found.find((path) => /-Regular\.(ttf|otf)$/i.test(path))
+    if (regular ?? found[0]) return regular ?? found[0]
+  }
+  return null
+}
+
+/** A model whose text is in the font of the file at `path`, named by its family, which fails where another file is used. */
+function letteredModel(path) {
+  return [
+    'from pathlib import Path',
+    'from build123d import Text, extrude',
+    'from fontTools.ttLib import TTFont',
+    '',
+    `PATH = ${JSON.stringify(path)}`,
+    'family = TTFont(PATH)["name"].getBestFamilyName()',
+    'text = Text("torno", 10, font=family)',
+    'assert Path(text.font_path).resolve() == Path(PATH).resolve(), f"{family} was built with {text.font_path}, not {PATH}"',
+    'lettering = extrude(text, 2)',
+    ''
+  ].join('\n')
 }

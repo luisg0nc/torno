@@ -77,6 +77,8 @@ strong enough, there is [limite](https://github.com/luisg0nc/limite).
 - [uv](https://docs.astral.sh/uv/), which makes the Python environment for torno's engine. The MOLDA package comes
   with uv. If you run MOLDA from source, install uv yourself.
 - About 900 MB for that environment, downloaded once, so you need to be online.
+- Or, on x86-64 Linux, Docker or Podman in place of uv, to run the engine in a container. Its image is about 435 MB to
+  download.
 - On a Mac with 8 GB of memory a part builds, but trying other values beside it may be refused until you close a
   project. torno wants about 4 GiB free for that.
 
@@ -98,6 +100,26 @@ and the engine starts. Then, in a project with torno switched on, ask for a part
 > the lid and the box. I'll print it in PETG.
 
 The [manual](https://molda.luisg.me/torno/) follows this part from the first message to the export.
+
+### In a container
+
+On x86-64 Linux, torno's engine can run in a container. Under torno in the Toolkits room, choose "In a container",
+then press "Get the image, about 435 MB". This needs Docker or Podman, and no uv or Python.
+
+The image has Ubuntu 24.04's Python, the engine's Python environment with build123d on OpenCascade, and the two
+system libraries OpenCascade loads. torno's own code isn't in it: MOLDA mounts the toolkit's folder. MOLDA runs the
+image as you, with no network. The engine sees the open project read only, torno's folder inside the project, and
+torno's cache. MOLDA starts the engine again for each project you open.
+
+- A model that names a font by its family gets the same font file as on your computer. torno hands the engine the
+  system's font folders (`/usr/share/fonts` and `/usr/local/share/fonts`) and your own (`~/.local/share/fonts` and
+  `~/.fonts`), read only, and the image has no fonts of its own. MOLDA doesn't mount a folder that is a symbolic link,
+  so a font folder that is one isn't handed over.
+- A mesh you left outside the project is handed over read only, with the files beside it that it names.
+- The image is for x86-64 only. lib3mf, which torno uses for 3MF files, has no wheel for Linux on arm64.
+
+The licences of what the image holds are in its `/licenses` folder. [engine/image/SOURCES](engine/image/SOURCES) says
+where the source of each program in it is.
 
 ## How it works
 
@@ -143,7 +165,7 @@ pnpm test          # the unit tests, against a stand-in engine
 pnpm run pack      # builds dist/ and writes torno-<version>.tgz
 ```
 
-`pnpm install` takes `@molda/sdk` from the `sdk-v1.0.0` release of [MOLDA](https://github.com/luisg0nc/molda), at the
+`pnpm install` takes `@molda/sdk` from the `sdk-v1.2.0` release of [MOLDA](https://github.com/luisg0nc/molda), at the
 address `package.json` names. The `@molda` name on npm belongs to someone else, so never install `@molda/sdk` from
 the npm registry.
 
@@ -165,6 +187,27 @@ export UV_PROJECT_ENVIRONMENT="$PWD/engine/.venv"
 uv sync --frozen --no-install-project --project engine
 node test/real-build.mjs
 ```
+
+The engine's image is made from `engine/Containerfile`. The same check runs each engine in it with `--image`, as
+MOLDA would: as you, with no network, and each folder mounted at its own path. With `UV_PROJECT_ENVIRONMENT` set too,
+it also builds a model in a font of your computer both ways, and the two have to come out the same.
+
+```sh
+docker build -f engine/Containerfile --build-arg LOCK_SHA256="$(sha256sum engine/uv.lock | cut -d' ' -f1)" -t torno-engine:dev .
+node test/real-build.mjs --image torno-engine:dev
+```
+
+CI builds the image when the Containerfile, `engine/image/` or the lock changes, and starts the engine in it. Only the
+Engine image workflow, run by hand for a release, pushes an image. Its summary gives the digest and size to put in
+`container` in `toolkit.json`.
+
+After a change to the image, or to what the engine reads, check it in MOLDA with the engine in a container:
+
+- the Toolkits room gets the image, and the engine check says "in the image";
+- a part that names one of your fonts builds, and a mesh outside the project imports;
+- the container runs as you, with no network, and what it writes in the project is yours;
+- the Shelf shows a part's picture and searches "Standard parts" with no project open;
+- no container is left once a build is cancelled or the project is closed.
 
 To try a change in MOLDA, pack it and add the archive as a file. Give it a higher version in `toolkit.json` than the
 one MOLDA has, or MOLDA won't switch to it. [Writing a toolkit](https://github.com/luisg0nc/molda/blob/main/docs/toolkits.md)

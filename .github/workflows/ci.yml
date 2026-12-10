@@ -34,15 +34,19 @@ jobs:
       - run: pnpm run pack
 
   # The engine on the real geometry library. A job of its own: its first sync fetches about 900 MB, which the other job
-  # does not wait for. uv's cache is kept for as long as the lock is the same.
+  # does not wait for. uv's cache is kept for as long as the lock is the same. Then the engine's image is built, and
+  # not pushed, when what it is made from has changed.
   engine:
     name: Engine
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       UV_CACHE_DIR: ${{ github.workspace }}/.uv-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request's merge and its first parent, the base branch's last commit.
+          fetch-depth: 2
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
@@ -54,3 +58,17 @@ jobs:
         working-directory: engine
       - run: uv run --no-sync pytest -q
         working-directory: engine
+      # On a pull request only when the Containerfile, what it copies or the lock is not as on the base branch; by hand
+      # always. The engine is started in it as a user with no name and no network, as MOLDA starts it, and has to say it
+      # is ready. Only image.yml, run by hand, pushes an image.
+      - name: The engine's image, built and not pushed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- engine/Containerfile engine/image engine/pyproject.toml engine/uv.lock; then
+            echo "The image is made from what the base branch has: it is not built."
+            exit 0
+          fi
+          docker build -f engine/Containerfile --build-arg LOCK_SHA256="$(sha256sum engine/uv.lock | cut -d' ' -f1)" -t torno-engine:ci .
+          docker image inspect torno-engine:ci --format 'Built: {{.Size}} bytes, lock {{index .Config.Labels "me.luisg.molda.lock"}}'
+          said="$(docker run --rm -i --user 4321:4321 --network none -v "$PWD:$PWD:ro" -e HOME=/tmp -e PYTHONPATH="$PWD/engine/src" -w "$PWD" torno-engine:ci /opt/venv/bin/python -m torno_kernel < /dev/null | tr -d '\000-\010')"
+          echo "$said"
+          echo "$said" | grep -q '"event":"ready"' && echo "$said" | grep -q '"build123d":"0\.'

@@ -1,0 +1,54 @@
+# The image torno's engine may run in, for a person who chooses "In a container" in MOLDA's Toolkits room. It holds
+# Ubuntu's Python, the engine's Python environment at /opt/venv made from uv.lock (build123d on OpenCascade, and the rest
+# the lock pins), the system libraries OpenCascade's wheel loads, a fontconfig file, and the licences with where each
+# program's source is.
+#
+# It holds none of the engine's code: MOLDA mounts the toolkit's folder and runs the engine from there, so a fix to the
+# engine needs no new image. It has no entrypoint and no user of its own: MOLDA runs it as the person, with a HOME of its
+# own. It has no fonts either: torno hands the engine this computer's font folders, read only, at their own paths.
+#
+# Built from the repository's root, with the hash of the lock it is made from:
+#
+#   docker build -f engine/Containerfile --build-arg LOCK_SHA256="$(sha256sum engine/uv.lock | cut -d' ' -f1)" .
+#
+# For amd64 only: lib3mf, which torno's engine depends on for 3MF files, has no wheel for Linux on arm64.
+
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base
+RUN arch="$(dpkg --print-architecture)" \
+ && if [ "$arch" != amd64 ]; then echo "torno's image is for amd64 only, not $arch: lib3mf has no wheel for it" >&2; exit 1; fi
+# Python for the environment, and the two system libraries OpenCascade's wheel links and does not carry. libgl1 brings
+# Mesa with it, though the engine draws nothing.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 libgl1 libx11-6 \
+ && rm -rf /var/lib/apt/lists/*
+
+# The environment is made in a stage of its own, so that uv stays out of the image.
+FROM base AS venv
+ARG UV_VERSION=0.13.10
+ADD --checksum=sha256:5597970380083a340b7983af05a84824b4db1c62b7059c796935b7fd6dc95fd2 https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-musl.tar.gz /tmp/uv.tar.gz
+COPY engine/pyproject.toml engine/uv.lock /opt/engine/
+ARG LOCK_SHA256
+RUN echo "${LOCK_SHA256}  /opt/engine/uv.lock" | sha256sum -c - \
+ && tar -xzf /tmp/uv.tar.gz -C /tmp \
+ && cd /opt/engine \
+ && UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1 UV_COMPILE_BYTECODE=1 \
+      /tmp/uv-x86_64-unknown-linux-musl/uv sync --frozen --no-install-project
+
+FROM base
+COPY --from=venv /opt/venv /opt/venv
+# build123d points the fontconfig OpenCascade carries at this file.
+COPY engine/image/fonts.conf /etc/fonts/fonts.conf
+COPY engine/image/SOURCES engine/image/OCCT_LGPL_EXCEPTION.txt /licenses/
+# The licence texts, and the packages the image holds with their versions, for SOURCES to point at.
+RUN cp /usr/share/common-licenses/LGPL-2.1 /licenses/LGPL-2.1 \
+ && cp /usr/share/common-licenses/GPL-2 /licenses/GPL-2.0 \
+ && cp /usr/share/common-licenses/GPL-3 /licenses/GPL-3.0 \
+ && cp /usr/share/common-licenses/MPL-2.0 /licenses/MPL-2.0 \
+ && dpkg-query -W -f '${Package} ${Version} ${source:Package} ${source:Version}\n' > /licenses/packages.txt \
+ && /opt/venv/bin/python -c 'import importlib.metadata as m; print("\n".join(sorted(f"{d.name} {d.version}" for d in m.distributions())))' \
+      > /licenses/python-packages.txt \
+ && chmod -R a+rX /opt/venv /licenses /etc/fonts
+ARG LOCK_SHA256
+LABEL me.luisg.molda.lock="${LOCK_SHA256}" \
+      org.opencontainers.image.source="https://github.com/luisg0nc/torno" \
+      org.opencontainers.image.description="The engine of torno, a toolkit for MOLDA: its Python environment, build123d on OpenCascade"

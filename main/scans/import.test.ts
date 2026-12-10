@@ -1,7 +1,8 @@
-import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { checkSource, glbOf, startImport, sourceState } from './import'
+import { checkSource, glbOf, importReads, startImport, sourceState } from './import'
 import { readImported } from './kind'
 import { type ScanRig, scanRig } from './scanRig'
 
@@ -239,5 +240,47 @@ describe('the .glb', () => {
   test('refuses bytes that are no mesh torno wrote', () => {
     expect(() => glbOf(Buffer.from('not a mesh'))).toThrow('not a mesh torno wrote')
     expect(() => glbOf(meshBin(false).subarray(0, 80))).toThrow('not a mesh torno wrote')
+  })
+})
+
+// In a container (MOLDA 1.2) the engine sees the project and torno's own folders alone: a mesh left where it was, outside
+// the project, is named to the host to mount, with the files beside it that it names, each at its real path.
+describe('in a container', () => {
+  const outside = (): string => realpathSync(mkdtempSync(join(tmpdir(), 'torno-mesh-')))
+
+  test('a mesh in the project reads nothing more: the project is mounted', async () => {
+    expect(await importReads(one.project, one.source('room.stl'))).toEqual({ source: realpathSync(join(one.root, 'room.stl')), reads: [] })
+  })
+
+  test("a mesh outside the project is read by its real path, with what it names beside it that is there", async () => {
+    const folder = outside()
+    mkdirSync(join(folder, 'maps'))
+    writeFileSync(join(folder, 'room.obj'), 'mtllib room.mtl\nv 0 0 0\n')
+    writeFileSync(join(folder, 'room.mtl'), 'newmtl wall\nmap_Kd maps/wall.png\nmap_Ks gone.png\n')
+    writeFileSync(join(folder, 'maps', 'wall.png'), 'png')
+    symlinkSync(folder, join(one.root, 'linked'))
+    // Through a link in the project, which the container would not follow out of it.
+    expect(await importReads(one.project, join(one.root, 'linked', 'room.obj'))).toEqual({
+      source: join(folder, 'room.obj'),
+      reads: [join(folder, 'room.obj'), join(folder, 'room.mtl'), join(folder, 'maps', 'wall.png')]
+    })
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  test('the import is handed those reads, and the real path as its source; natively neither', async () => {
+    const folder = outside()
+    const path = join(folder, 'room.stl')
+    writeFileSync(path, 'solid thing')
+    one.scanJson(path)
+    await startImport(one.ctx, one.project, one.scan)
+    expect(await one.jobsDone()).toMatch(/^Imported room.stl/)
+    expect(one.started[0]).not.toHaveProperty('reads')
+    Object.assign(one.host.engine, { where: () => 'container' })
+    await startImport(one.ctx, one.project, one.scan)
+    expect(await one.jobsDone()).toMatch(/^Imported room.stl/)
+    expect(one.started[1]).toMatchObject({ reads: [path] })
+    expect(one.started[1]!.command).toContain(path)
+    expect(one.read()).toMatchObject({ source: { path } })
+    rmSync(folder, { recursive: true, force: true })
   })
 })

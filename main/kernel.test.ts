@@ -412,6 +412,37 @@ describe('Kernel', () => {
     await expect.poll(() => kernel.stderrTail()).toContain('bytecode=1 environment=/e/torno')
   })
 
+  it('hands the host the reads its spec names, which a container mounts', async () => {
+    const started = vi.spyOn(testEngine, 'start')
+    const kernel = start('normal', { spec: () => ({ ...standIn(), reads: ['/usr/share/fonts'] }) })
+    await kernel.ready
+    expect(started.mock.calls[0]![0]).toMatchObject({ reads: ['/usr/share/fonts'] })
+  })
+
+  // The host ends a container's engine when the project it mounts closes, and one started then would mount no project.
+  describe('in a container', () => {
+    const contained = { contained: () => true }
+
+    it('is not started again by itself once it has been ready: the next build starts one', async () => {
+      const started = vi.spyOn(testEngine, 'start')
+      const kernel = start('normal', contained)
+      await kernel.ready
+      const build = await kernel.build('/p/a', 'die.py', idle())
+      expect(build).toMatchObject({ ok: false, error: { kind: 'crash' } })
+      expect(kernel.running).toBe(false)
+      expect(started).toHaveBeenCalledTimes(1)
+      expect(await kernel.build('/p/a', 'box.py', idle())).toMatchObject({ ok: true })
+      expect(started).toHaveBeenCalledTimes(2)
+    })
+
+    it('is started again, as natively, when it ended before it was ever ready: whoever waits for it hears the next', async () => {
+      let starts = 0
+      const kernel = start('normal', { ...contained, spec: () => standIn(starts++ === 0 ? 'die-at-start' : 'normal') })
+      expect(await kernel.ready).toEqual({ versions: { build123d: '0.13.0', python: '3.12.0' } })
+      expect(starts).toBe(2)
+    })
+  })
+
   it('on dispose cancels what is pending, ends the engine and does not start it again', async () => {
     const kernel = start()
     const pid = await pidOf(kernel)

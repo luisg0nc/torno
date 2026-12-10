@@ -57,7 +57,12 @@ def _string(request: dict[str, Any], name: str) -> str:
 
 def serve(source: BinaryIO, sink: BinaryIO) -> int:
     from . import library
+    from .fonts import register_given
 
+    try:
+        register_given()  # the person's own fonts, in a container, for a shelf part's picture with text
+    except Exception as e:
+        print(f"the fonts handed to the engine could not be read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
     try:
         library.families()  # the cost of the imports is paid before the first request, not by it
     except Exception as e:

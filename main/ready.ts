@@ -2,6 +2,10 @@
 // starts. The app says whether uv is there and how the environment stands, and the engine is started only once it is
 // made. Making it is the person's action (`index.ts`, with the app's `host.engine.sync`): nothing else ever fetches
 // anything.
+//
+// Where the person chose to run the engine in a container (MOLDA 1.2), uv and the environment are not asked about: the
+// SDK's checks say whether Docker or Podman answers and whether the image is here, the same action gets the image, and
+// the engine is started in it once both pass.
 
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -43,11 +47,17 @@ export interface ReadyDeps {
   environment: { made: boolean; current: boolean; dir: string }
   /** Starts an engine, hears its versions and ends it. */
   probe(): Promise<Record<string, string>>
-  /** Why the environment could not be made the last time it was tried. */
+  /** Why the environment could not be made, or the image got, the last time it was tried. */
   failed?: string
+  /**
+   * What the SDK's `containerChecks` answered: nothing natively, and in a container the runtime's check and the image's.
+   * Then `uv` and `environment` are not read.
+   */
+  container?: ReadinessCheck[]
 }
 
 export async function checkReady(deps: ReadyDeps): Promise<ReadinessCheck[]> {
+  if (deps.container && deps.container.length > 0) return checkContained(deps, deps.container)
   const { found, version, bundled } = deps.uv
   // Which uv is in use is said when it is not the computer's own.
   const says = version && bundled ? `${version}, comes with MOLDA` : version
@@ -64,6 +74,36 @@ export async function checkReady(deps: ReadyDeps): Promise<ReadinessCheck[]> {
   /** What keeps the engine from starting, by the id of its check. */
   const missing = !made ? 'environment' : !found ? 'uv' : undefined
   return [uv, environment, currentCheck(found, made, current), await engineCheck(missing, deps.probe, deps.failed)]
+}
+
+/** What each of the SDK's checks is waited for as, by its id. */
+const WAITING_FOR: Record<string, string> = { container: 'Docker or Podman answers', image: 'the image is here' }
+
+/** In a container: the SDK's checks, then the engine started in the image once both pass. */
+async function checkContained(deps: ReadyDeps, given: ReadinessCheck[]): Promise<ReadinessCheck[]> {
+  // Why the last press of the action failed says more than that the image is not here.
+  const container = given.map((check) => (check.id === 'image' && !check.ok && deps.failed !== undefined ? { ...check, fix: `The image could not be got: ${deps.failed}` } : check))
+  const engine = { id: 'engine', label: 'Engine' }
+  const failing = container.find((check) => !check.ok)
+  if (failing) {
+    const once = WAITING_FOR[failing.id] ?? `${failing.label.replace(/\.$/, '')} passes`
+    return [
+      ...container,
+      { id: CURRENT_CHECK, label: "Python environment's version is not known yet", ok: false, fix: 'It is looked at once the image is here.', waitsFor: failing.id },
+      { ...engine, ok: false, fix: `It starts once ${once}.`, waitsFor: failing.id }
+    ]
+  }
+  // The image's check holds it to the engine's lock already: once it passes, the environment is the lock's.
+  const current: ReadinessCheck = { id: CURRENT_CHECK, label: 'Python environment is up to date', ok: true }
+  try {
+    const { build123d, python } = await deps.probe()
+    const versions = [build123d && `build123d ${build123d}`, python && `Python ${python}`, 'in the image'].filter(Boolean).join(', ')
+    return [...container, current, { ...engine, ok: true, found: versions }]
+  } catch (e) {
+    const why = lastLine(e instanceof Error ? e.message : String(e)).replace(/\.$/, '')
+    const fix = `Did not start in the engine's image: ${why}. Nothing to install mends it, since it all came with the image: run the engine on this computer instead, in the Toolkits room.`
+    return [...container, current, { ...engine, ok: false, fix }]
+  }
 }
 
 /**

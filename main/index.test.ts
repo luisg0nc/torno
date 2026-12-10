@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { type KindDef, parseManifest, type MainHost, type ReadinessCheck, type SessionPart } from '@molda/sdk'
@@ -29,7 +29,8 @@ vi.mock('./shelf', { spy: true })
 vi.mock('./view', { spy: true })
 vi.mock('./workspace/index', { spy: true })
 
-const root = mkdtempSync(join(tmpdir(), 'molda-torno-main-'))
+// By its real path: a Mac's temporary folder is behind a link, and a font folder reached through one is left out.
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'molda-torno-main-')))
 afterEach(async () => {
   await deactivate()
   vi.clearAllMocks()
@@ -122,8 +123,23 @@ function uvOnPath(body: string): void {
 
 test('the manifest is one the contract takes: a UI module, a part and a scan, and the panels of each', () => {
   const items = [{ kind: 'part', name: 'Part' }, { kind: 'scan', name: 'Mesh' }]
-  expect(parseManifest(manifest)).toMatchObject({ ok: true, manifest: { id: 'torno', name: 'torno', sdk: '^1.0.0', items, main: 'dist/main.js', ui: 'dist/ui.js', skill: 'skill' } })
+  const parsed = parseManifest(manifest)
+  expect(parsed).toMatchObject({ ok: true, manifest: { id: 'torno', name: 'torno', sdk: '^1.2.0', items, main: 'dist/main.js', ui: 'dist/ui.js', skill: 'skill', container: { image: 'ghcr.io/luisg0nc/torno-engine' } } })
+  // A key of `container` the host does not know would be left out with a warning.
+  expect((parsed as { warnings?: string[] }).warnings ?? []).toEqual([])
   expect(manifest.panels.map(({ id, kind }) => `${kind}/${id}`)).toEqual(['part/params', 'part/checks', 'scan/scan'])
+})
+
+// lib3mf has no wheel for Linux on arm64, so there is no image for it. The engine reaches no network, and a fork needs
+// no more shared memory than a container has. The digest is written by a release, from what the image workflow printed.
+test('the manifest offers the engine image for amd64 alone, by digest, with no network and no more shared memory', () => {
+  const container = (manifest as { container?: Record<string, unknown> }).container
+  expect(container).toStrictEqual({
+    image: 'ghcr.io/luisg0nc/torno-engine',
+    digests: { 'linux/amd64': expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
+    megabytes: expect.any(Number)
+  })
+  expect(container!.megabytes).toBeGreaterThan(100)
 })
 
 test('activate registers each area once, all with one context, and contributes one part to the session', async () => {
@@ -282,4 +298,63 @@ test('outside a test, MOLDA_TORNO_KERNEL is not heard', async () => {
   const seen = realFolder()
   await activate(seen.host)
   expect((await seen.checks[0]()).map((check) => [check.id, check.ok])).toEqual([['uv', true], ['environment', false], ['environment-current', false], ['engine', false]])
+})
+
+/** The recording host, with its engines where the person chose a container and Docker answering. */
+function inContainer(seen: ReturnType<typeof recording>, megabytes = 420) {
+  Object.assign(seen.host.engine, {
+    where: () => 'container',
+    runtime: async () => ({ found: true, kind: 'docker', version: '29.8.1', usable: true }),
+    environment: async () => ({
+      made: false,
+      current: false,
+      dir: '/opt/venv',
+      problem: 'The image is not here yet: press Get the image.',
+      image: { ref: `ghcr.io/luisg0nc/torno-engine@sha256:${'0'.repeat(64)}`, megabytes }
+    }),
+    // In a container the host's python answers the image's interpreter and throws for nothing.
+    python: ({ module }: { module: string }) => ({ command: ['/opt/venv/bin/python', '-m', module], env: { PYTHONPATH: '/toolkits/torno/engine/src' } })
+  })
+  return seen
+}
+
+test('in a container, Docker and the image are asked about in place of uv, and the same action gets the image', async () => {
+  const seen = inContainer(recording())
+  const uv = vi.spyOn(seen.host.engine, 'uv')
+  await activate(seen.host)
+  const checks = await seen.checks[0]()
+  expect(checks.map((one) => one.id)).toEqual(['container', 'image', 'environment-current', 'engine'])
+  expect(checks[1]).toMatchObject({ ok: false, setup: true, action: { id: 'make', label: 'Get the image, about 420 MB' } })
+  expect(checks[3]).toMatchObject({ ok: false, waitsFor: 'image' })
+  expect(uv).not.toHaveBeenCalled()
+  expect(seen.started).toEqual([])
+  await seen.actions.get('make')!(() => {}, new AbortController().signal)
+  expect(seen.synced).toEqual([{ project: 'engine' }])
+})
+
+test("in a container, the engine is handed this computer's font folders to read, and the person's own by name; natively neither", async () => {
+  const home = join(root, 'home')
+  const own = join(home, '.local', 'share', 'fonts')
+  mkdirSync(own, { recursive: true })
+  vi.stubEnv('HOME', home)
+  vi.stubEnv('XDG_DATA_HOME', '')
+  // A python that is the stand-in, as the image's would be.
+  const seen = inContainer(realFolder())
+  Object.assign(seen.host.engine, {
+    environment: async () => ({ made: true, current: true, dir: '/opt/venv', image: { ref: 'r', megabytes: 420, bytes: 1 } }),
+    python: () => ({ command: [process.execPath, STAND_IN], env: { ELECTRON_RUN_AS_NODE: '1' } })
+  })
+  await activate(seen.host)
+  expect((await seen.checks[0]()).find((one) => one.id === 'engine')).toMatchObject({ ok: true })
+  const [spec] = seen.started
+  expect(spec!.reads).toContain(own)
+  expect(spec!.env).toMatchObject({ TORNO_FONT_FOLDERS: own })
+
+  const native = realFolder()
+  uvOnPath(`exec '${process.execPath}' '${STAND_IN}'`)
+  native.state.made = true
+  await activate(native.host)
+  await native.checks[0]()
+  expect(native.started[0]).not.toHaveProperty('reads')
+  expect(native.started[0]!.env).not.toHaveProperty('TORNO_FONT_FOLDERS')
 })
