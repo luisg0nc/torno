@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { type KindDef, parseManifest, type MainHost, type ReadinessCheck, type SessionPart } from '@molda/sdk'
@@ -29,7 +29,8 @@ vi.mock('./shelf', { spy: true })
 vi.mock('./view', { spy: true })
 vi.mock('./workspace/index', { spy: true })
 
-const root = mkdtempSync(join(tmpdir(), 'molda-torno-main-'))
+// By its real path: a Mac's temporary folder is behind a link, and a font folder reached through one is left out.
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'molda-torno-main-')))
 afterEach(async () => {
   await deactivate()
   vi.clearAllMocks()

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -21,7 +21,8 @@ describe('fontFolders', () => {
 })
 
 describe('fontReads', () => {
-  const root = mkdtempSync(join(tmpdir(), 'torno-fonts-'))
+  // By its real path: a Mac's temporary folder is behind a link, and a folder reached through one is left out.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'torno-fonts-')))
   afterAll(() => rmSync(root, { recursive: true, force: true }))
   const folder = (...parts: string[]): string => {
     const path = join(root, ...parts)
