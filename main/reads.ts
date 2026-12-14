@@ -7,6 +7,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import type { BuildContext, BuildRecord, ItemInfo, MainHost, ProjectRef, Reads } from '@molda/sdk'
 import type { ReadFolders } from './kernel'
+import { latestGood } from './tries'
 
 /** The folder of a build where the solids of its parts are, for a part that reads it. */
 export const SOLIDS_DIR = 'solids'
@@ -46,13 +47,10 @@ export function foldersOf(reads: BuildContext['reads']): ReadFolders {
   return Object.fromEntries(Object.entries(reads).map(([id, { out }]) => [id, join(out, SOLIDS_DIR)]))
 }
 
-/** The folder the app kept of a build; null where it keeps none, or no longer has the item. */
+/** The folder the app kept of a build; null where it keeps none, or the item has left the project. */
 function keptOut(host: MainHost, project: ProjectRef, item: string, number: number): string | null {
-  try {
-    return host.builds.out(project, item, number)
-  } catch {
-    return null
-  }
+  // Asked first, since the app throws for an item it does not have.
+  return host.items.get(project, item) ? host.builds.out(project, item, number) : null
 }
 
 /**
@@ -64,6 +62,20 @@ export function foldersOfRecord(host: MainHost, project: ProjectRef, record: Bui
     const out = keptOut(host, project, id, number)
     if (out === null) throw new Error(`${record.item} #${record.number} read ${id} #${number}, which is no longer kept: build ${record.item} again`)
     return [id, { number, out }]
+  })
+  return foldersOf(Object.fromEntries(reads))
+}
+
+/**
+ * What a trial of the item is handed: what its next build would be, the solids of the newest good build of each item its
+ * sources read now. Throws, in words, where one of them has none to read, which the app would not build it without.
+ */
+export async function foldersOfNow(host: MainHost, project: ProjectRef, item: ItemInfo): Promise<ReadFolders> {
+  const reads = (await readsOf(item)).items.map((id) => {
+    const good = host.items.get(project, id) ? latestGood(host, project, id) : undefined
+    const out = good ? keptOut(host, project, id, good.number) : null
+    if (!good || out === null) throw new Error(`${item.id} reads ${id}, which has no build to read: build ${id} first`)
+    return [id, { number: good.number, out }]
   })
   return foldersOf(Object.fromEntries(reads))
 }

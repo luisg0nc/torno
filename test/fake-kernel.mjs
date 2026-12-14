@@ -61,6 +61,8 @@
 //   many         the build has 3000 parts more than the cube: too many to tell of in a build record's `data`
 //   drilled      the cube is told as having a face and three edges more, and less volume
 //   round        face F4 is told as a cylinder about the Z axis, which has no outline
+//   (any)        a line `# stand-in-reads: <id>` reads that item as `read_item` does: a build or a trial fails as the real
+//                engine's does when it is not handed the item's folder, or the folder has no solids in it
 //   (any)        a line `# stand-in-tags` names, as `tags(p, parts)` does, `top` (the cube's face 5), `ends` (its faces 0 and 1) and
 //                `rim` (its edge 3) on the cube, by the numbers its faces have (`# stand-in-faces`)
 //   (any)        with that, a line `# stand-in-unnamed: top` says the ref map has no range for the faces of that tag, as for a model
@@ -75,7 +77,7 @@
 
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 
 const mode = process.argv[2]
@@ -623,6 +625,19 @@ const hasPrintLine = (dir, model) => {
   }
 }
 
+/** Why the model's `read_item` of its `# stand-in-reads:` line fails, in the engine's words; null when it does not. */
+function unread(dir, model, reads = {}) {
+  let item
+  try {
+    item = /^# stand-in-reads: (\S+)$/m.exec(readFileSync(join(dir, model), 'utf8'))?.[1]
+  } catch {
+    // The tests of the client build folders that are not there.
+  }
+  if (item === undefined) return null
+  if (!Object.hasOwn(reads, item)) return `torno_kernel.items.ReadError:\nread_item('${item}') is not an item this part reads`
+  return existsSync(join(reads[item], 'index.json')) ? null : `torno_kernel.items.ReadError:\n${item} has no solids to read yet: it has to be built again`
+}
+
 /** The trial that runs. */
 let trying = null
 
@@ -633,7 +648,7 @@ function endTrial(kind, message) {
   trying = null
 }
 
-function trial({ id, dir, model, overrides = {}, queries = [] }) {
+function trial({ id, dir, model, overrides = {}, queries = [], reads }) {
   if (building) return fail(id, 'busy', 'a build is running; a trial waits for it')
   if (trying) return fail(id, 'busy', 'another trial is running')
   const word = marker(dir, model)
@@ -643,6 +658,8 @@ function trial({ id, dir, model, overrides = {}, queries = [] }) {
   const done = () => {
     trying = null
     if (word === 'bad') return fail(id, 'exception', "name 'WAL' is not defined", { output: '' })
+    const why = unread(dir, model, reads)
+    if (why !== null) return fail(id, 'exception', why, { output: '' })
     const told = paramsOf(overrides, fieldsOf(dir, model))
     // As the real one: a trial draws nothing, so its scene names no layout as drawn.
     const { glb, refMap, layout, ...tried } = scene(model, told, word)
@@ -696,6 +713,11 @@ function build({ id, dir, model, timeout, overrides, reads }) {
     )
   }
   if (word === 'die') process.exit(3)
+  const why = unread(dir, model, reads)
+  if (why !== null) {
+    building = null
+    return fail(id, 'exception', why, { output: '' })
+  }
   if (word === 'fillet') {
     building = null
     const diagnosis = filletFailed(30, 'local', { index: 0 })

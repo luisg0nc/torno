@@ -19,8 +19,6 @@ interface Held {
   landed: number
   /** The app's number of the build it holds; null when that is not known to be any of them. */
   number: number | null
-  /** What the last build of the app's was handed of other items: a trial beside it reads the same. */
-  reads: ReadFolders
 }
 
 const cancelled = (): BuildResult => ({ ok: false, error: { kind: 'cancelled', message: 'the build was cancelled' } })
@@ -46,8 +44,6 @@ export class Engines {
     if (this.disposed || signal.aborted) return cancelled()
     const one = this.take(dir)
     one.real++
-    // What this build reads is what the trials beside it read, until the next build says otherwise.
-    one.reads = reads
     try {
       const result = await this.run(one, dir, model, signal, number, overrides, reads)
       if (result.ok) one.landed++
@@ -61,8 +57,8 @@ export class Engines {
   /**
    * Builds the folder for the engine alone, so that it can be asked about it: the app is told nothing of this build.
    * For a hold of the item's turn (`host.builds.hold`), so that no build of the app's runs beside it. What it makes has
-   * no number until `confirm` gives it one. `reads` is what the build that is made again read (`foldersOfRecord`): the
-   * engine may be a new one, and trials go on reading what the app's last build read. Never rejects.
+   * no number until `confirm` gives it one. `reads` is what the build that is made again read (`foldersOfRecord`).
+   * Never rejects.
    */
   async quietly(dir: string, model: string, signal: AbortSignal, overrides?: Overrides, reads: ReadFolders = {}): Promise<BuildResult> {
     if (this.disposed || signal.aborted) return cancelled()
@@ -76,14 +72,15 @@ export class Engines {
 
   /**
    * Tries the folder with `overrides`, in its own engine, started if it has none (`Kernel.trial`): what the engine
-   * holds, its number and the counts of its builds stay as they were. Never rejects.
+   * holds, its number and the counts of its builds stay as they were. `reads` is what the next build would be handed
+   * (`foldersOfNow`): the engine may be a new one, and what it built last may be older. Never rejects.
    */
-  async trial(dir: string, model: string, overrides: Overrides, signal: AbortSignal, queries?: TrialQuery[]): Promise<TrialResult> {
+  async trial(dir: string, model: string, overrides: Overrides, signal: AbortSignal, queries?: TrialQuery[], reads: ReadFolders = {}): Promise<TrialResult> {
     if (this.disposed || signal.aborted) return { ok: false, error: { kind: 'cancelled', message: 'the trial was cancelled' } }
     const one = this.take(dir)
     one.running++
     try {
-      return await one.kernel.trial(dir, model, overrides, signal, queries, one.reads)
+      return await one.kernel.trial(dir, model, overrides, signal, queries, reads)
     } finally {
       one.running--
       this.trim()
@@ -140,7 +137,7 @@ export class Engines {
 
   /** The folder's engine, started if it has none, moved to the end of the order. */
   private take(dir: string): Held {
-    const one = this.held.get(dir) ?? { kernel: this.start(), running: 0, real: 0, built: 0, landed: 0, number: null, reads: {} }
+    const one = this.held.get(dir) ?? { kernel: this.start(), running: 0, real: 0, built: 0, landed: 0, number: null }
     this.held.delete(dir)
     this.held.set(dir, one)
     return one

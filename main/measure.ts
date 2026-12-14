@@ -212,6 +212,8 @@ async function buildAndAsk(asking: Asking, signal: AbortSignal, at: (now: Phase)
   if (!result.ok) {
     // Cancelled: the hold is over, or the engine was ended.
     if (result.error.kind === 'cancelled') throw changed(item)
+    // Looked up again: of a folder the app pruned while it built, the engine could only say what it did not find.
+    foldersOfRecord(host, project, good)
     const why = lastLine(result.error.traceback) || lastLine(result.error.message)
     // Of an environment that is not made, the reason says all of it.
     const what = result.error.kind === 'not_ready' ? '' : `${kindWords(result.error.kind)}: `

@@ -68,6 +68,8 @@ export async function ofBuild<T>(host: MainHost, engines: Engines, item: ItemInf
     const made = engines.built(item.dir)
     if (!result.ok) {
       if (result.error.kind === 'cancelled') throw changed(item.id, number)
+      // Looked up again: of a folder the app pruned while it built, the engine could only say what it did not find.
+      foldersOfRecord(host, project, record)
       const why = lastLine(result.error.traceback) || lastLine(result.error.message)
       // Of an environment that is not made, the reason says all of it.
       const what = result.error.kind === 'not_ready' ? '' : `${kindWords(result.error.kind)}: `

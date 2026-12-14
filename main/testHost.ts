@@ -37,7 +37,7 @@ export interface Rig {
   /** Writes the model (a word of the stand-in's, or a line of its own) and builds it as the host does. */
   build(word?: string, given?: Partial<Pick<BuildContext, 'skipped' | 'signal' | 'reads'>>): Promise<{ answer: BuildAnswer; number: number }>
   outOf(number: number): string
-  /** A build of another item, its folder kept and now its newest good one, as a build of `box` is handed what it reads. */
+  /** Another item of the project with a build: its folder and solids kept, and it is now its newest good one. */
   otherBuild(id: string, number: number): { number: number; out: string }
   files(number: number): string[]
   json(number: number, name: string): unknown
@@ -87,7 +87,10 @@ export function rig(): Rig {
       list: () => [...items]
     },
     builds: {
-      out: (_project: ProjectRef, id: string, number: number) => (existsSync(folderOf(id, number)) ? folderOf(id, number) : null),
+      out: (_project: ProjectRef, id: string, number: number) => {
+        if (!items.some((one) => one.id === id)) throw new Error(`the project has no item ${id}`)
+        return existsSync(folderOf(id, number)) ? folderOf(id, number) : null
+      },
       latest: (_project: ProjectRef, id: string, most = 1) => (id === 'box' ? records.slice(0, most) : []),
       // As the app has it: the sources are the record's, and what it read is still the newest good build of each.
       current: async (_project: ProjectRef, _id: string, record: BuildRecord) =>
@@ -141,6 +144,8 @@ export function rig(): Rig {
     otherBuild(id, number) {
       const out = folderOf(id, number)
       mkdirSync(join(out, 'solids'), { recursive: true })
+      writeFileSync(join(out, 'solids', 'index.json'), '{"format": 1, "parts": []}')
+      if (!items.some((one) => one.id === id)) items.push({ id, toolkit: 'torno', kind: 'part', dir: join(root, id) })
       newest.set(id, number)
       return { number, out }
     },
