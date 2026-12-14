@@ -206,7 +206,7 @@ packages:
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
   '@molda/sdk@https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz':
-    resolution: {tarball: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz}
+    resolution: {integrity: sha512-cUopmNf9ITMgWGZQf7Z5jmEkbvEMa6eKxeOJBDqNIAt0rI2zQk1MtoLApI4Y9zHDVJzKkkBDUJ9La3QgpMx7zg==, tarball: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz}
     version: 1.4.0
     hasBin: true
     peerDependencies:
