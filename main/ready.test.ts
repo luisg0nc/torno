@@ -201,6 +201,12 @@ describe('checkReady', () => {
       expect(checks[1]).toStrictEqual({ ...notHere, fix: 'The image could not be got: manifest unknown' })
     })
 
+    it('keeps its own reason for an image MOLDA could not ask about, whatever pull failed before', async () => {
+      const couldNotAsk = { id: 'image', label: "MOLDA could not ask about the engine's image", ok: false, fix: 'MOLDA could not ask Docker about the image: permission denied' }
+      const checks = await checkReady(contained({ container: [docker, couldNotAsk], failed: 'manifest unknown' }))
+      expect(checks[1]).toStrictEqual(couldNotAsk)
+    })
+
     it('says an engine that does not start in the image in its own words, and sends no one to make an environment', async () => {
       const probe = async (): Promise<never> => Promise.reject(new Error('Traceback (most recent call last):\nModuleNotFoundError: no module named OCP'))
       expect((await checkReady(contained({ probe })))[3]).toStrictEqual({
