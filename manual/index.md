@@ -237,14 +237,15 @@ a build booklet, can list them. torno answers from a good build of the part:
 - One line to make each part the build draws, with how it is made as `making.json` says: the process, the material,
   and for a print its walls, infill and layers. A build doesn't record that two parts are the same shape, so legs
   named `leg_1` to `leg_4` are four lines.
-- One line of filament to buy for each material that is printed, in grams. The number is a ceiling, not a slicer's
-  estimate: it is the parts weighed as solids, and a print with infill uses less. Supports, a brim and purged filament
-  aren't counted. torno knows the density of PLA, PETG, ABS, ASA, TPU, PC and nylon (written `nylon`, `PA`, `PA6` or
-  `PA12`).
+- One line of filament to buy for each material that is printed, in grams. The number is not a slicer's estimate: it
+  is the parts weighed as solids, so infill uses less, while supports, a brim and purged filament are extra. torno
+  knows the density of PLA, PETG, ABS, ASA, TPU, PC and nylon (written `nylon`, `PA`, `PA6` or `PA12`), each at the
+  high end of common filaments.
 
 A part in another material, such as `PLA-CF`, gets no line to buy, and neither does one that is machined, cut from
 sheet or cast. Bought parts that `references(p)` puts in the assembly aren't listed either: a build keeps the name the
-model gave each one, not which screw or bearing it is.
+model gave each one, not which screw or bearing it is. If a printed part has no volume, its material gets no filament
+line at all.
 
 ## What Claude gets
 

@@ -46,14 +46,14 @@ function built(parts: Record<string, Partial<Facts['parts'][string]>>, making?: 
 
 const printed = (material: string | null) => ({ process: 'print', material })
 const buys = (needs: Need[]): Need[] => needs.filter((need) => need.group === 'buy')
-const CEILING = 'At most: the parts as solids. A print with infill uses less.'
+const CEILING = 'At most for the parts as solids. Infill uses less; supports, brim and purge are extra.'
 
 describe('what a part needs', () => {
   it('of the box with a lid: the filament it takes at most, and a line to make each part, with nothing of the bought screws', async () => {
     const made = 'Printed in PETG. 1.2 mm walls, 0.8 mm top and bottom, 20% gyroid infill, 0.2 mm layers.'
-    // (15550.3 + 8757.0) mm³ × 1.27 g/cm³ = 30.9 g
+    // (15550.3 + 8757.0) mm³ × 1.29 g/cm³ = 31.4 g
     await expect(needsIn(join(FIXTURES, 'box'))).resolves.toEqual([
-      { key: 'material:petg', same: 'material:petg', group: 'buy', count: 31, unit: 'g', name: 'PETG filament', words: CEILING },
+      { key: 'material:petg', same: 'material:petg', group: 'buy', count: 32, unit: 'g', name: 'PETG filament', words: CEILING },
       { key: 'make:tub', ref: 'box/tub', group: 'make', count: 1, name: 'Tub', words: made },
       { key: 'make:lid', ref: 'box/lid', group: 'make', count: 1, name: 'Lid', words: made }
     ])
@@ -61,7 +61,7 @@ describe('what a part needs', () => {
 
   it('adds up a material over the printed parts, however it is cased, and buys none for what is not printed or has no density', async () => {
     const needs = await needsIn(join(FIXTURES, 'clamp'), 'clamp')
-    // base and arm_left: 16000 mm³ × 1.24 = 19.8 g. jaw, "petg": 1600 mm³ × 1.27 = 2.03 g.
+    // base and arm_left: 16000 mm³ × 1.25 = 20 g. jaw, "petg": 1600 mm³ × 1.29 = 2.06 g.
     expect(buys(needs)).toEqual([
       { key: 'material:pla', same: 'material:pla', group: 'buy', count: 20, unit: 'g', name: 'PLA filament', words: CEILING },
       { key: 'material:petg', same: 'material:petg', group: 'buy', count: 3, unit: 'g', name: 'PETG filament', words: CEILING }
@@ -77,16 +77,16 @@ describe('what a part needs', () => {
   })
 
   it.each([
-    ['PLA', 'pla', 'PLA', 124],
-    ['PETG', 'petg', 'PETG', 127],
+    ['PLA', 'pla', 'PLA', 125],
+    ['PETG', 'petg', 'PETG', 129],
     ['ABS', 'abs', 'ABS', 107],
-    ['ASA', 'asa', 'ASA', 107],
+    ['ASA', 'asa', 'ASA', 108],
     ['TPU', 'tpu', 'TPU', 125],
-    ['Nylon', 'nylon', 'Nylon', 115],
-    ['PA', 'nylon', 'Nylon', 115],
-    ['PA6', 'pa6', 'PA6', 115],
-    ['pa12', 'pa12', 'PA12', 102],
-    [' PC ', 'pc', 'PC', 120]
+    ['Nylon', 'nylon', 'Nylon', 116],
+    ['PA', 'nylon', 'Nylon', 116],
+    ['PA6', 'pa6', 'PA6', 116],
+    ['pa12', 'pa12', 'PA12', 103],
+    [' PC ', 'pc', 'PC', 122]
   ])('knows the density of %j', async (written, slug, label, grams) => {
     const needs = await needsIn(built({ a: { volume: 100_000 } }, { a: printed(written) }))
     expect(buys(needs)).toEqual([expect.objectContaining({ same: `material:${slug}`, name: `${label} filament`, count: grams, unit: 'g' })])
@@ -94,8 +94,8 @@ describe('what a part needs', () => {
 
   it('rounds up to a whole gram, and not past a whole one for the last digit of a sum', async () => {
     expect(buys(await needsIn(built({ a: { volume: 10 } }, { a: printed('PLA') })))[0]!.count).toBe(1)
-    // 100000.00000001 mm³ × 1.24 is 124.000000000012 g.
-    expect(buys(await needsIn(built({ a: { volume: 100_000.00000001 } }, { a: printed('PLA') })))[0]!.count).toBe(124)
+    // 100000.00000001 mm³ × 1.25 is 125.0000000125 g.
+    expect(buys(await needsIn(built({ a: { volume: 100_000.00000001 } }, { a: printed('PLA') })))[0]!.count).toBe(125)
   })
 
   it.each([['PLA-CF'], ['resin'], ['constructor'], [null]])('buys nothing for a print in %j, whose density it does not know', async (material) => {
@@ -106,6 +106,11 @@ describe('what a part needs', () => {
   it('says no ceiling for a material one of whose parts has no volume', async () => {
     const out = built({ a: {}, b: { volume: undefined }, c: {} }, { a: printed('PLA'), b: printed('PLA'), c: printed('ABS') })
     expect(buys(await needsIn(out)).map((need) => need.name)).toEqual(['ABS filament'])
+  })
+
+  it('buys nothing of a material whose only printed parts have no volume or a volume of 0', async () => {
+    const out = built({ a: { volume: undefined }, b: { volume: 0 } }, { a: printed('PLA'), b: printed('PETG') })
+    expect(buys(await needsIn(out))).toEqual([])
   })
 
   it('says of each process what the build says of it', async () => {

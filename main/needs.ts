@@ -1,8 +1,8 @@
 // What a part needs to be made (`KindDef.needs`, SDK 1.4), from what one of its builds kept in `facts.json`: a line to
-// make each part that is torno's to make, and a line of filament for each material it prints in. The grams are a ceiling,
-// the parts as solids, since a build keeps no slicer's estimate. Nothing else is bought by these lines: a material of no
-// density here, or of another process, is not guessed at, and a build keeps nothing of which screw or bearing a
-// `references(p)` part is.
+// make each part that is torno's to make, and a line of filament for each material it prints in. The grams are the parts as solids at a high
+// density, since a build keeps no slicer's estimate: infill uses less, supports, brim and purge are extra. Nothing else is
+// bought by these lines: a material of no density here, or of another process, is not guessed at, and a build keeps
+// nothing of which screw or bearing a `references(p)` part is.
 
 import { createHash } from 'node:crypto'
 import type { Need } from '@molda/sdk'
@@ -13,27 +13,27 @@ interface Filament {
   /** Of the material, the same in every item: `material:<slug>`. */
   slug: string
   name: string
-  /** g/cm³, at the high end of what is sold under the name. */
+  /** g/cm³, at the high end of the common filaments of that plastic, so that the grams stay a ceiling for it. */
   density: number
 }
 
-const NYLON: Filament = { slug: 'nylon', name: 'Nylon', density: 1.15 }
+const NYLON: Filament = { slug: 'nylon', name: 'Nylon', density: 1.16 }
 
 /** By what `making.json` calls them, in small letters. */
 const FILAMENTS = new Map<string, Filament>([
-  ['pla', { slug: 'pla', name: 'PLA', density: 1.24 }],
-  ['petg', { slug: 'petg', name: 'PETG', density: 1.27 }],
+  ['pla', { slug: 'pla', name: 'PLA', density: 1.25 }],
+  ['petg', { slug: 'petg', name: 'PETG', density: 1.29 }],
   ['abs', { slug: 'abs', name: 'ABS', density: 1.07 }],
-  ['asa', { slug: 'asa', name: 'ASA', density: 1.07 }],
+  ['asa', { slug: 'asa', name: 'ASA', density: 1.08 }],
   ['tpu', { slug: 'tpu', name: 'TPU', density: 1.25 }],
-  ['pc', { slug: 'pc', name: 'PC', density: 1.2 }],
+  ['pc', { slug: 'pc', name: 'PC', density: 1.22 }],
   ['nylon', NYLON],
   ['pa', NYLON],
-  ['pa6', { slug: 'pa6', name: 'PA6', density: 1.15 }],
-  ['pa12', { slug: 'pa12', name: 'PA12', density: 1.02 }]
+  ['pa6', { slug: 'pa6', name: 'PA6', density: 1.16 }],
+  ['pa12', { slug: 'pa12', name: 'PA12', density: 1.03 }]
 ])
 
-const CEILING = 'At most: the parts as solids. A print with infill uses less.'
+const CEILING = 'At most for the parts as solids. Infill uses less; supports, brim and purge are extra.'
 
 /** A part's name is its key where it can be one; else a hash of it stands in, behind another prefix. */
 const keyOf = (part: string): string => (/^[\x21-\x7e]{1,95}$/.test(part) ? `make:${part}` : `make#${createHash('sha256').update(part).digest('hex').slice(0, 32)}`)
