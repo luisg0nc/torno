@@ -195,6 +195,10 @@ A part can use the shape of another item of the project, such as a part you made
 Write the id as a string in the call. An id made in code, such as a variable, isn't seen, and the build fails and says so.
 What you read of another item is its shape as built, not where it stands in the Assembly.
 
+torno sometimes has to build a part again to measure or export it, as after a restart. It then reads the same builds of
+the other items as that build read, even if they have been built since. If one of those is no longer kept, torno names it
+and says to build the part again.
+
 A part can't read a mesh, which has no solids to hand over, and a link check has nothing to read in one either. To fit a
 part to a mesh, use the clash and deviation tools (`torno_scan_clash` and `torno_scan_deviation`). To check that a part clears
 something that exists and is not made, add it as a reference item, place it in the Assembly, and use the link checks

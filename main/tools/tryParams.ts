@@ -13,6 +13,7 @@ import { factsOf, factsOfScene } from '../kind'
 import { checkReading } from '../checkReading'
 import { type Measured, reading } from '../measure'
 import { triedSaid } from '../paramRows'
+import { foldersOfNow } from '../reads'
 import { fieldsOf, latestGood, MOST_FIELDS, MOST_TEXT, triesFor, type Value, valuesOf, without } from '../tries'
 
 const MEASURES = ['bbox', 'volume', 'area', 'mass', 'distance'] as const
@@ -135,7 +136,10 @@ async function tried(ctx: TornoCtx, project: ProjectRef, { item: id, set, measur
   const own = without(await triesFor(ctx, project, item), new Set(names))
   const values: Record<string, Value> = { ...valuesOf(own), ...set }
   const stopped = new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Refusal('The trial was cancelled.')), { once: true }))
-  const turn = host.builds.hold(project, id, (over) => engines.trial(item.dir, `${id}.py`, values, AbortSignal.any([over, signal]), queries))
+  const turn = host.builds.hold(project, id, async (over) => {
+    const reads = await foldersOfNow(host, project, item)
+    return engines.trial(item.dir, `${id}.py`, values, AbortSignal.any([over, signal]), queries, reads)
+  })
   // The app's own words, as of a hold that took too long.
   const result = await Promise.race([turn, stopped]).catch((e: unknown) => {
     throw e instanceof Refusal ? e : new Refusal(e instanceof Error ? e.message : String(e))

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ToolReply } from '@molda/sdk'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -117,5 +117,33 @@ describe('try_params', () => {
     const stop = new AbortController()
     setTimeout(() => stop.abort(), 100)
     expect(await run({ item: 'box', set: { wall: 3 } }, stop.signal)).toEqual(refused('cancelled'))
+  })
+})
+
+describe('try_params of a part that reads another item', () => {
+  beforeEach(async () => {
+    at.other('lid', 4)
+    at.model(FIELDS, 'fine', 'lid')
+    await at.build()
+    at.asked.length = 0
+  })
+  const solidsOf = (number: number) => ({ lid: join(at.folder(number, 'lid'), 'solids') })
+
+  it('is handed what it reads in an engine that is new, as after the app was reopened', async () => {
+    await at.engines.forget(at.item.dir)
+    expect((await run({ item: 'box', set: { wall: 3 } })).refused).toBeUndefined()
+    expect(at.asked.at(-1)!.reads).toEqual(solidsOf(4))
+  })
+
+  it('is handed the newest build of what it reads, not what the engine’s last build was', async () => {
+    at.other('lid', 5)
+    expect((await run({ item: 'box', set: { wall: 3 } })).refused).toBeUndefined()
+    expect(at.asked.at(-1)!.reads).toEqual(solidsOf(5))
+  })
+
+  it('is refused in words, and tries nothing, where an item it reads has no build to read', async () => {
+    rmSync(at.folder(4, 'lid'), { recursive: true })
+    expect(await run({ item: 'box', set: { wall: 3 } })).toEqual({ refused: true, text: 'box reads lid, which has no build to read: build lid first' })
+    expect(at.asked).toEqual([])
   })
 })

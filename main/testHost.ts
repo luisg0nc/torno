@@ -37,6 +37,8 @@ export interface Rig {
   /** Writes the model (a word of the stand-in's, or a line of its own) and builds it as the host does. */
   build(word?: string, given?: Partial<Pick<BuildContext, 'skipped' | 'signal' | 'reads'>>): Promise<{ answer: BuildAnswer; number: number }>
   outOf(number: number): string
+  /** Another item of the project with a build: its folder and solids kept, and it is now its newest good one. */
+  otherBuild(id: string, number: number): { number: number; out: string }
   files(number: number): string[]
   json(number: number, name: string): unknown
   /** As after the app was reopened: the records and files are there, and no engine holds a build. */
@@ -65,7 +67,10 @@ export function rig(): Rig {
     return kernel
   }
 
-  const outOf = (number: number): string => join(root, '.molda', 'torno', 'builds', 'box', String(number))
+  const folderOf = (id: string, number: number): string => join(root, '.molda', 'torno', 'builds', id, String(number))
+  const outOf = (number: number): string => folderOf('box', number)
+  /** By item, the newest good build of each but `box`. */
+  const newest = new Map<string, number>()
   const hashes = (): Record<string, string> =>
     Object.fromEntries(
       readdirSync(item.dir)
@@ -82,9 +87,15 @@ export function rig(): Rig {
       list: () => [...items]
     },
     builds: {
-      out: (_project: ProjectRef, id: string, number: number) => (id === 'box' && existsSync(outOf(number)) ? outOf(number) : null),
+      out: (_project: ProjectRef, id: string, number: number) => {
+        if (!items.some((one) => one.id === id)) throw new Error(`the project has no item ${id}`)
+        return existsSync(folderOf(id, number)) ? folderOf(id, number) : null
+      },
       latest: (_project: ProjectRef, id: string, most = 1) => (id === 'box' ? records.slice(0, most) : []),
-      current: async (_project: ProjectRef, _id: string, record: BuildRecord) => same(record.sources, hashes()),
+      // As the app has it: the sources are the record's, and what it read is still the newest good build of each.
+      current: async (_project: ProjectRef, _id: string, record: BuildRecord) =>
+        same(record.sources, hashes()) && Object.entries(record.reads ?? {}).every(([id, number]) => newest.get(id) === number),
+      state: () => ({ status: 'ok', number: records[0]?.number }),
       hold: async <T>(_project: ProjectRef, _id: string, fn: (signal: AbortSignal) => Promise<T>) => (holds++, fn(new AbortController().signal))
     },
     storage: {
@@ -122,6 +133,7 @@ export function rig(): Rig {
       if (!signal.aborted) {
         const problems = answer.problems ?? []
         records.unshift({
+          ...(given.reads === undefined ? {} : { reads: Object.fromEntries(Object.entries(given.reads).map(([id, read]) => [id, read.number])) }),
           item: 'box', number, status: answer.ok ? 'ok' : 'failed', startedAt: '', endedAt: '', verdict: answer.verdict, problems, sources: hashes(), kept: true,
           counts: { error: 0, warning: 0, info: 0 }, ...(answer.scene === undefined ? {} : { scene: answer.scene }), ...(answer.alternates === undefined ? {} : { alternates: answer.alternates }), ...(answer.data === undefined ? {} : { data: answer.data })
         })
@@ -129,6 +141,14 @@ export function rig(): Rig {
       return { answer, number }
     },
     outOf,
+    otherBuild(id, number) {
+      const out = folderOf(id, number)
+      mkdirSync(join(out, 'solids'), { recursive: true })
+      writeFileSync(join(out, 'solids', 'index.json'), '{"format": 1, "parts": []}')
+      if (!items.some((one) => one.id === id)) items.push({ id, toolkit: 'torno', kind: 'part', dir: join(root, id) })
+      newest.set(id, number)
+      return { number, out }
+    },
     files: (number) => (existsSync(outOf(number)) ? readdirSync(outOf(number)).sort() : []),
     json: (number, name) => JSON.parse(readFileSync(join(outOf(number), name), 'utf8')) as unknown,
     async reopen() {
