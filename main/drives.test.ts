@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { compareBuilds, Drives, nudgeOf } from './drives'
 import type { FacePrint, ParamField } from './kernel'
@@ -85,6 +86,17 @@ describe('what a value drives', () => {
     await at.engines.forget(at.item.dir)
     expect(await of('wall')).toMatchObject({ ok: true, faces: ['placeholder/F1'] })
     expect(trials()).toEqual([{}, { wall: 2.5 }])
+  })
+
+  it('hands its trials the newest build of each item the part reads, in a new engine too', async () => {
+    at.other('lid', 4)
+    at.model(FIELDS, 'fine', 'lid')
+    await at.build()
+    await at.engines.forget(at.item.dir)
+    at.asked.length = 0
+    expect(await of('wall')).toMatchObject({ ok: true })
+    const solids = { lid: join(at.folder(4, 'lid'), 'solids') }
+    expect(at.asked.filter((one) => one.op === 'trial').map((one) => one.reads)).toEqual([solids, solids])
   })
 
   it('is kept until the next build', async () => {

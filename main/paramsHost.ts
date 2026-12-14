@@ -35,6 +35,8 @@ export interface Asked {
   name?: string
   args?: unknown
   queries?: unknown
+  /** What a trial was handed of the items the part reads. */
+  reads?: Record<string, string>
 }
 
 export function testProject() {
@@ -45,6 +47,8 @@ export function testProject() {
   const items: ItemInfo[] = [item, { id: 'todo', toolkit: 'example', kind: 'note', dir: join(root, 'todo') }]
   /** The item's records, newest first. */
   const records: BuildRecord[] = []
+  /** The newest good build of each other item the part may read. */
+  const others: BuildRecord[] = []
   /** The items a build was asked for. */
   const requested: string[] = []
   /** What each of those was asked with. */
@@ -61,8 +65,8 @@ export function testProject() {
     const build = kernel.build.bind(kernel)
     const trial = kernel.trial.bind(kernel)
     const query = kernel.query.bind(kernel)
-    kernel.build = (dir, model, signal, overrides) => (asked.push({ op: 'build', overrides: overrides ?? {} }), build(dir, model, signal, overrides))
-    kernel.trial = (dir, model, overrides, signal, queries) => (asked.push({ op: 'trial', overrides, queries }), trial(dir, model, overrides, signal, queries))
+    kernel.build = (...args) => (asked.push({ op: 'build', overrides: args[3] ?? {} }), build(...args))
+    kernel.trial = (...args) => (asked.push({ op: 'trial', overrides: args[2], queries: args[4], reads: args[5] }), trial(...args))
     kernel.query = (name, args, opts) => (asked.push({ op: 'query', name, args }), query(name, args, opts))
     return kernel
   }
@@ -79,7 +83,7 @@ export function testProject() {
     },
     builds: {
       out: (_project: ProjectRef, id: string, number: number) => (existsSync(folder(number, id)) ? folder(number, id) : null),
-      latest: (_project: ProjectRef, id: string, most = 1) => records.filter((one) => one.item === id).slice(0, most),
+      latest: (_project: ProjectRef, id: string, most = 1) => [...records, ...others].filter((one) => one.item === id).slice(0, most),
       request: (_project: ProjectRef, id: string, opts?: { note?: string }) => void (requested.push(id), notes.push(opts?.note)),
       state: (): BuildState => ({ status: coming.status ?? 'ok', number: records[0]?.number, stale: false }) as BuildState,
       current: async (_project: ProjectRef, _id: string, record: BuildRecord) => JSON.stringify(record.sources) === JSON.stringify(hashes()),
@@ -103,9 +107,21 @@ export function testProject() {
   const engines = new Engines(startEngine)
   const ctx: TornoCtx = { host, engines, lines: [] }
 
-  /** The model of the part: the stand-in's word, and the fields it says `Params` has. */
-  const model = (fields?: StandInField[], word = 'fine'): void =>
-    writeFileSync(join(item.dir, 'box.py'), `# stand-in: ${word}\n${fields ? `# stand-in-params: ${JSON.stringify(fields)}\n` : ''}`)
+  /** The model of the part: the stand-in's word, the fields it says `Params` has, and the item it reads. */
+  const model = (fields?: StandInField[], word = 'fine', reads?: string): void =>
+    writeFileSync(
+      join(item.dir, 'box.py'),
+      `# stand-in: ${word}\n${fields ? `# stand-in-params: ${JSON.stringify(fields)}\n` : ''}${reads ? `# stand-in-reads: ${reads}\nread_item("${reads}")\n` : ''}`
+    )
+
+  /** Another item of the project with a build: its folder and solids kept, and it is now its newest good one. */
+  const other = (id: string, number: number): void => {
+    const solids = join(folder(number, id), 'solids')
+    mkdirSync(solids, { recursive: true })
+    writeFileSync(join(solids, 'index.json'), '{"format": 1, "parts": []}')
+    if (!items.some((one) => one.id === id)) items.push({ id, toolkit: 'torno', kind: 'part', dir: join(root, id) })
+    others.splice(0, others.length, ...others.filter((one) => one.item !== id), { item: id, number, status: 'ok' } as BuildRecord)
+  }
 
   /** A build as the app makes one: the next number, an empty folder, and a record unless it is cancelled. */
   const build = async (signal = new AbortController().signal): Promise<BuildAnswer> => {
@@ -114,7 +130,8 @@ export function testProject() {
     rmSync(out, { recursive: true, force: true })
     mkdirSync(out, { recursive: true })
     const sources = hashes()
-    const answer = await partKind(ctx).build!(item, { project, number, signal, out, sources, shared: {}, skipped: [], reads: {}, progress: () => {} })
+    const reads = Object.fromEntries(others.map((one) => [one.item, { number: one.number, out: folder(one.number, one.item) }]))
+    const answer = await partKind(ctx).build!(item, { project, number, signal, out, sources, shared: {}, skipped: [], reads, progress: () => {} })
     if (!signal.aborted) {
       records.unshift({
         item: item.id, number, status: answer.ok ? 'ok' : 'failed', startedAt: '', endedAt: '', verdict: answer.verdict,
@@ -128,7 +145,7 @@ export function testProject() {
 
   const stored = join(root, '.molda', 'torno', 'params', 'box.json')
   return {
-    root, project, item, items, records, requested, notes, asked,logged, coming, host, ctx, engines, model, build, folder, stored,
+    root, project, item, items, records, requested, notes, asked,logged, coming, host, ctx, engines, model, build, other, folder, stored,
     holds: () => holds,
     /** What is kept of the part's overrides, as the file has it. */
     file: (): unknown => (existsSync(stored) ? JSON.parse(readFileSync(stored, 'utf8')) : null),

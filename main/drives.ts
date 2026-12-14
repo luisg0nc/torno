@@ -10,6 +10,7 @@ import type { ItemInfo, ProjectRef } from '@molda/sdk'
 import type { TornoCtx } from './context'
 import type { FacePrint, FacePrints, KernelError, Overrides, ParamField } from './kernel'
 import { factsOf } from './kind'
+import { foldersOfNow } from './reads'
 import { fieldsOf, latestGood, overridesOfRecord } from './tries'
 
 /** What one build has lit for a field: faces by the rest of their ref (`lid/F3`), parts by name. */
@@ -210,12 +211,12 @@ export class Drives {
         const used = overridesOfRecord(good)
         held.prints ??= await this.heldPrints(item, held.number, facts.layout)
         if (!held.prints) {
-          const base = await this.trial(item, used, signal)
+          const base = await this.trial(project, item, used, signal)
           if ('error' in base) return why === null ? this.failed(base.error, '') : no(why)
           held.prints = base.parts
         }
         if (why !== null) return no(why)
-        const tried = await this.trial(item, { ...used, [name]: nudged }, signal)
+        const tried = await this.trial(project, item, { ...used, [name]: nudged }, signal)
         if (why !== null) return no(why)
         if ('error' in tried) return this.failed(tried.error, `${name} = ${String(nudged)} did not build: `)
         return { answer: { ok: true, build: held.number, nudged, ...compareBuilds(held.prints, tried.parts) }, passing: false }
@@ -239,8 +240,9 @@ export class Drives {
     }
   }
 
-  private async trial(item: ItemInfo, overrides: Overrides, signal: AbortSignal): Promise<{ parts: FacePrints['parts'] } | { error: { kind: string; message: string } }> {
-    const result = await this.ctx.engines.trial(item.dir, `${item.id}.py`, overrides, signal)
+  private async trial(project: ProjectRef, item: ItemInfo, overrides: Overrides, signal: AbortSignal): Promise<{ parts: FacePrints['parts'] } | { error: { kind: string; message: string } }> {
+    const reads = await foldersOfNow(this.ctx.host, project, item)
+    const result = await this.ctx.engines.trial(item.dir, `${item.id}.py`, overrides, signal, undefined, reads)
     return result.ok ? { parts: result.facePrints.parts } : { error: result.error }
   }
 
