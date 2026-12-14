@@ -60,6 +60,7 @@ torno is not a CAD program you draw in. It has no feature tree, and the way to c
 - **Exact tools for the agent.** It can measure the last good build with the exact geometry, check parts for overlap or
   clearance, and see what a fillet would do before it makes one.
 - **Export.** STEP, STL and 3MF.
+- **A list of what it takes.** torno tells MOLDA the parts to make and, for printed ones, the most filament they can use.
 - **Design around a scan.** torno imports a mesh, such as a 3D scan, in `.glb`, `.gltf`, `.obj`, `.ply` or `.stl`, so
   that a part can be designed around it. Numbers from a mesh are approximate.
 - **Standard parts.** The Shelf has bd_warehouse's screws, bearings, flanges, pipes, threads and sprockets, and keeps
@@ -72,8 +73,8 @@ strong enough, there is [limite](https://github.com/luisg0nc/limite).
 
 ### Requirements
 
-- MOLDA, on x86-64 Linux or an Apple silicon Mac, with [Claude Code](https://code.claude.com/docs) installed and
-  signed in. An Intel Mac cannot run it.
+- MOLDA 1.4 or later, on x86-64 Linux or an Apple silicon Mac, with [Claude Code](https://code.claude.com/docs)
+  installed and signed in. An Intel Mac cannot run it.
 - [uv](https://docs.astral.sh/uv/), which makes the Python environment for torno's engine. The MOLDA package comes
   with uv. If you run MOLDA from source, install uv yourself.
 - About 900 MB for that environment, downloaded once, so you need to be online.
@@ -165,7 +166,7 @@ pnpm test          # the unit tests, against a stand-in engine
 pnpm run pack      # builds dist/ and writes torno-<version>.tgz
 ```
 
-`pnpm install` takes `@molda/sdk` from the `sdk-v1.2.0` release of [MOLDA](https://github.com/luisg0nc/molda), at the
+`pnpm install` takes `@molda/sdk` from the `sdk-v1.4.0` release of [MOLDA](https://github.com/luisg0nc/molda), at the
 address `package.json` names. The `@molda` name on npm belongs to someone else, so never install `@molda/sdk` from
 the npm registry.
 

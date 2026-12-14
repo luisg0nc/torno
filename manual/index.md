@@ -11,8 +11,8 @@ you can check a part against, either scanned with a phone or a 3D scanner or mod
 
 ## What it needs
 
-- MOLDA on x86-64 Linux or an Apple silicon Mac. An Intel Mac cannot run it. On a Mac, MOLDA is a preview: "built and
-  smoke-tested by CI; a chat with Claude was not tried on a Mac".
+- MOLDA 1.4 or later, on x86-64 Linux or an Apple silicon Mac. An Intel Mac cannot run it. On a Mac, MOLDA is a
+  preview: "built and smoke-tested by CI; a chat with Claude was not tried on a Mac".
 - uv, which runs torno's engine. The MOLDA package comes with it. If you run MOLDA from source, install it from
   [docs.astral.sh/uv](https://docs.astral.sh/uv/).
 - About 900 MB for the engine's Python environment, which has build123d in it. The first setup needs the network.
@@ -228,6 +228,23 @@ says which were assumed. To place the mesh, use "Floor" (three clicks on its flo
 
 A scan is good to a few millimetres at best and shows only what the camera saw. Numbers from a mesh are shown to 0.1 mm
 with `≈`. Don't treat them as exact.
+
+## What it takes to make a part
+
+MOLDA can ask an item what it needs to be made, so that a toolkit that gathers the needs of a whole project, such as
+a build booklet, can list them. torno answers from a good build of the part:
+
+- One line to make each part the build draws, with how it is made as `making.json` says: the process, the material,
+  and for a print its walls, infill and layers. A build doesn't record that two parts are the same shape, so legs
+  named `leg_1` to `leg_4` are four lines.
+- One line of filament to buy for each material that is printed, in grams. The number is a ceiling, not a slicer's
+  estimate: it is the parts weighed as solids, and a print with infill uses less. Supports, a brim and purged filament
+  aren't counted. torno knows the density of PLA, PETG, ABS, ASA, TPU, PC and nylon (written `nylon`, `PA`, `PA6` or
+  `PA12`).
+
+A part in another material, such as `PLA-CF`, gets no line to buy, and neither does one that is machined, cut from
+sheet or cast. Bought parts that `references(p)` puts in the assembly aren't listed either: a build keeps the name the
+model gave each one, not which screw or bearing it is.
 
 ## What Claude gets
 
