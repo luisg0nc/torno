@@ -2,14 +2,15 @@
 // words a dimension (`measureTool` of torno's app). Nothing is taken for exact that the engine does not say is.
 //
 // An engine may hold no build: after a reopen, or once it was ended or started again. It is then built quietly, which
-// the app hears nothing of, if the item's sources are still those of its last good build. That build runs in a hold of
-// the item's turn, so no build of the app's runs beside it.
+// the app hears nothing of, if the item's sources are still those of its last good build, and reads of other items what
+// that build read. It runs in a hold of the item's turn, so no build of the app's runs beside it.
 
 import type { BuildRecord, ItemInfo, MainHost, ProjectRef, ToolDef, ToolReply, Vec3 } from '@molda/sdk'
 import { z } from 'zod'
 import type { Engines } from './engines'
 import { isBusy, type Kernel, KernelError } from './kernel'
 import { type Facts, factsOf, factsOfScene, goodBuilds, kindWords, lastLine, untag } from './kind'
+import { foldersOfRecord, sameSources } from './reads'
 import { overridesOfRecord } from './tries'
 
 /** The time one measurement has, a quiet build with it. */
@@ -106,7 +107,7 @@ const unread = ({ item, seconds }: Asking): string => `${item}'s sources could n
 
 /** Whether the item's sources are those of its last good build, as far as the app can tell in the time. */
 const sourcesStill = (asking: Asking): Promise<boolean> =>
-  asking.inTime(asking.host.builds.current(asking.project, asking.item, asking.good), unread(asking))
+  asking.inTime(sameSources(asking.host, asking.project, asking.good), unread(asking))
 
 const changed = (item: string): Refusal => new Refusal(`${item} changed since its last build: call mcp__molda__build_wait, then measure.`)
 
@@ -206,7 +207,7 @@ async function buildAndAsk(asking: Asking, signal: AbortSignal, at: (now: Phase)
   at('building')
   const { engines, dir, item, good, project, host } = asking
   // With the values that build was made with: without them it would be another model.
-  const result = await engines.quietly(dir, `${item}.py`, signal, overridesOfRecord(good))
+  const result = await engines.quietly(dir, `${item}.py`, signal, overridesOfRecord(good), foldersOfRecord(host, project, good))
   const made = engines.built(dir)
   if (!result.ok) {
     // Cancelled: the hold is over, or the engine was ended.
@@ -219,7 +220,7 @@ async function buildAndAsk(asking: Asking, signal: AbortSignal, at: (now: Phase)
   at('reading')
   // However long it takes: of sources that were saved while it built, the engine holds what no record is of, and it is
   // given no number.
-  if (!(await host.builds.current(project, item, good))) throw changed(item)
+  if (!(await sameSources(host, project, good))) throw changed(item)
   engines.confirm(dir, good.number, made)
   at('asking')
   const engine = engines.of(dir, good.number)

@@ -4,7 +4,8 @@
 // has of parts, faces and edges is read from its folder.
 //
 // When no engine holds that build it is built again quietly in a hold of the item's turn, as for a measurement
-// (`measure.ts`), and only while the item's sources are still those it was built from.
+// (`measure.ts`), and only while the item's sources are still those it was built from. It reads of other items the very
+// builds it read before (`reads.ts`).
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,7 +13,7 @@ import type { BuildRecord, CheckBuild, Feature, ItemInfo, MainHost, ProjectRef, 
 import type { Engines } from './engines'
 import { type Kernel, KernelError } from './kernel'
 import { factsIn, goodBuilds, kindWords, lastLine, REST, TAG_REST, tagged, untag } from './kind'
-import { SOLIDS_DIR, SOLIDS_INDEX } from './reads'
+import { foldersOfRecord, sameSources, SOLIDS_DIR, SOLIDS_INDEX } from './reads'
 import { overridesOfRecord } from './tries'
 import { unlessAborted } from './unlessAborted'
 
@@ -53,7 +54,7 @@ export async function ofBuild<T>(host: MainHost, engines: Engines, item: ItemInf
   const record: BuildRecord | undefined = goodBuilds(host, project, item.id).find((one) => one.number === number)
   if (!record) throw new Error(`${item.id} has no good build #${number} any more`)
   const stillItsSources = async (): Promise<void> => {
-    if (!(await host.builds.current(project, item.id, record))) throw changed(item.id, number)
+    if (!(await sameSources(host, project, record))) throw changed(item.id, number)
   }
   await stillItsSources()
   signal.throwIfAborted()
@@ -63,7 +64,7 @@ export async function ofBuild<T>(host: MainHost, engines: Engines, item: ItemInf
     const given = await askHeld(engines, item, number, read)
     if (given) return given.value
     await stillItsSources()
-    const result = await engines.quietly(item.dir, `${item.id}.py`, over, overridesOfRecord(record))
+    const result = await engines.quietly(item.dir, `${item.id}.py`, over, overridesOfRecord(record), foldersOfRecord(host, project, record))
     const made = engines.built(item.dir)
     if (!result.ok) {
       if (result.error.kind === 'cancelled') throw changed(item.id, number)

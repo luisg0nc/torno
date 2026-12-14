@@ -5,7 +5,7 @@
 
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import type { BuildContext, ItemInfo, Reads } from '@molda/sdk'
+import type { BuildContext, BuildRecord, ItemInfo, MainHost, ProjectRef, Reads } from '@molda/sdk'
 import type { ReadFolders } from './kernel'
 
 /** The folder of a build where the solids of its parts are, for a part that reads it. */
@@ -44,4 +44,34 @@ export async function readsOf(item: ItemInfo): Promise<Reads> {
 /** What a build is handed of the items it reads, as the engine takes it: the folder of each one's solids. */
 export function foldersOf(reads: BuildContext['reads']): ReadFolders {
   return Object.fromEntries(Object.entries(reads).map(([id, { out }]) => [id, join(out, SOLIDS_DIR)]))
+}
+
+/** The folder the app kept of a build; null where it keeps none, or no longer has the item. */
+function keptOut(host: MainHost, project: ProjectRef, item: string, number: number): string | null {
+  try {
+    return host.builds.out(project, item, number)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What a quiet build of `record`'s build is handed: the solids of the very builds it read, never of a newer one, which
+ * would make another part than the one asked for. Throws, in words, where one of them is no longer kept.
+ */
+export function foldersOfRecord(host: MainHost, project: ProjectRef, record: BuildRecord): ReadFolders {
+  const reads = Object.entries(record.reads ?? {}).map(([id, number]) => {
+    const out = keptOut(host, project, id, number)
+    if (out === null) throw new Error(`${record.item} #${record.number} read ${id} #${number}, which is no longer kept: build ${record.item} again`)
+    return [id, { number, out }]
+  })
+  return foldersOf(Object.fromEntries(reads))
+}
+
+/**
+ * Whether the item's sources are still those of the record. Not whether what it read is still the newest, which the
+ * app's `current` also asks: a quiet build reads what the record read (`foldersOfRecord`).
+ */
+export function sameSources(host: MainHost, project: ProjectRef, record: BuildRecord): Promise<boolean> {
+  return host.builds.current(project, record.item, { ...record, reads: {} })
 }

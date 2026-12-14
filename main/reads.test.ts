@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ofBuild } from './features'
 import { partKind } from './kind'
+import { measure } from './measure'
 import { readIds } from './reads'
 import { type Rig, rig } from './testHost'
 
@@ -72,15 +74,76 @@ describe('a build that reads', () => {
     expect(solidsAsked()).toEqual([])
   })
 
-  it('hands a trial or a quiet build of the item the same folders, until the next build says otherwise', async () => {
+  it('hands a trial of the item the same folders, until the next build says otherwise', async () => {
     await one.build(model('read_item("lid")'), { reads: lid })
     const none = new AbortController().signal
     await one.ctx.engines.trial(one.item.dir, 'box.py', {}, none)
-    await one.ctx.engines.quietly(one.item.dir, 'box.py', none)
     const same = { lid: '/builds/lid/4/solids' }
-    expect(one.sentReads()).toEqual([same, same, same])
+    expect(one.sentReads()).toEqual([same, same])
     await one.build('fine')
-    await one.ctx.engines.quietly(one.item.dir, 'box.py', none)
-    expect(one.sentReads().slice(3)).toEqual([{}, {}])
+    await one.ctx.engines.trial(one.item.dir, 'box.py', {}, none)
+    expect(one.sentReads().slice(2)).toEqual([{}, {}])
+  })
+})
+
+describe('a build that read, built again quietly once no engine holds it', () => {
+  /** Box builds reading `lid #4`; then lid builds again, and the app is reopened. */
+  async function built(): Promise<{ lid: { number: number; out: string }; number: number }> {
+    const lid = one.otherBuild('lid', 4)
+    const { number } = await one.build(model('read_item("lid")'), { reads: { lid } })
+    one.otherBuild('lid', 5)
+    await one.reopen()
+    return { lid, number }
+  }
+  /** Something asked of build `number` of box, as features, exports and dimensions ask. */
+  const askedOf = (number: number): Promise<unknown> =>
+    ofBuild(one.host, one.ctx.engines, one.item, { project: one.project, build: { number, out: one.outOf(number) }, signal: new AbortController().signal }, (engine) =>
+      engine.query('describe', { ref: 'assembly:placeholder' }, { dir: one.item.dir })
+    )
+  const measured = () => measure(one.host, one.ctx.engines, one.project, { kind: 'volume', a: 'box/placeholder' })
+  const GONE = 'box #1 read lid #4, which is no longer kept: build box again'
+
+  it('is handed what it read where nothing has changed since', async () => {
+    const lid = one.otherBuild('lid', 4)
+    const { number } = await one.build(model('read_item("lid")'), { reads: { lid } })
+    await one.reopen()
+    await expect(askedOf(number)).resolves.toMatchObject({ kind: 'part' })
+    expect(one.sentReads()).toEqual([{ lid: join(lid.out, 'solids') }])
+  })
+
+  it('is handed the solids of the very builds its record names, not those of a newer one', async () => {
+    const { lid, number } = await built()
+    await expect(askedOf(number)).resolves.toMatchObject({ kind: 'part' })
+    expect(one.sentReads()).toEqual([{ lid: join(lid.out, 'solids') }])
+  })
+
+  it('is refused in words where one of them is no longer kept, and builds nothing', async () => {
+    const { lid, number } = await built()
+    rmSync(lid.out, { recursive: true })
+    await expect(askedOf(number)).rejects.toThrow(GONE)
+    expect(one.sentReads()).toEqual([])
+  })
+
+  it('is refused in the same words where the item it read has left the project', async () => {
+    const { number } = await built()
+    const out = one.host.builds.out
+    one.host.builds.out = (project, id, of) => {
+      if (id === 'lid') throw new Error('the project has no item lid')
+      return out(project, id, of)
+    }
+    await expect(askedOf(number)).rejects.toThrow(GONE)
+  })
+
+  it('measures on the builds its record names', async () => {
+    const { lid } = await built()
+    await expect(measured()).resolves.toMatchObject({ text: expect.stringContaining('volume 8000 mm³') })
+    expect(one.sentReads()).toEqual([{ lid: join(lid.out, 'solids') }])
+  })
+
+  it('refuses a measurement in the same words where one is no longer kept', async () => {
+    const { lid } = await built()
+    rmSync(lid.out, { recursive: true })
+    await expect(measured()).resolves.toEqual({ text: GONE, refused: true })
+    expect(one.sentReads()).toEqual([])
   })
 })

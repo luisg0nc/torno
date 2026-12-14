@@ -19,7 +19,7 @@ interface Held {
   landed: number
   /** The app's number of the build it holds; null when that is not known to be any of them. */
   number: number | null
-  /** What the last build of the app's was handed of other items: a build the engine makes beside it reads the same. */
+  /** What the last build of the app's was handed of other items: a trial beside it reads the same. */
   reads: ReadFolders
 }
 
@@ -46,10 +46,10 @@ export class Engines {
     if (this.disposed || signal.aborted) return cancelled()
     const one = this.take(dir)
     one.real++
-    // What this build reads is what the builds and trials beside it read, until the next build says otherwise.
+    // What this build reads is what the trials beside it read, until the next build says otherwise.
     one.reads = reads
     try {
-      const result = await this.run(one, dir, model, signal, number, overrides)
+      const result = await this.run(one, dir, model, signal, number, overrides, reads)
       if (result.ok) one.landed++
       return result
     } finally {
@@ -61,12 +61,13 @@ export class Engines {
   /**
    * Builds the folder for the engine alone, so that it can be asked about it: the app is told nothing of this build.
    * For a hold of the item's turn (`host.builds.hold`), so that no build of the app's runs beside it. What it makes has
-   * no number until `confirm` gives it one. Never rejects.
+   * no number until `confirm` gives it one. `reads` is what the build that is made again read (`foldersOfRecord`): the
+   * engine may be a new one, and trials go on reading what the app's last build read. Never rejects.
    */
-  async quietly(dir: string, model: string, signal: AbortSignal, overrides?: Overrides): Promise<BuildResult> {
+  async quietly(dir: string, model: string, signal: AbortSignal, overrides?: Overrides, reads: ReadFolders = {}): Promise<BuildResult> {
     if (this.disposed || signal.aborted) return cancelled()
     try {
-      return await this.run(this.take(dir), dir, model, signal, null, overrides)
+      return await this.run(this.take(dir), dir, model, signal, null, overrides, reads)
     } finally {
       // It was built to be asked: it is not the one ended now, however many are kept.
       this.trim(dir)
@@ -145,10 +146,10 @@ export class Engines {
     return one
   }
 
-  private async run(one: Held, dir: string, model: string, signal: AbortSignal, number: number | null, overrides?: Overrides): Promise<BuildResult> {
+  private async run(one: Held, dir: string, model: string, signal: AbortSignal, number: number | null, overrides: Overrides | undefined, reads: ReadFolders): Promise<BuildResult> {
     one.running++
     try {
-      const result = await one.kernel.build(dir, model, signal, overrides, one.reads)
+      const result = await one.kernel.build(dir, model, signal, overrides, reads)
       if (result.ok) {
         one.built++
         one.number = number
