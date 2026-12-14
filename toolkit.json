@@ -1,7 +1,7 @@
 {
   "id": "torno",
   "name": "torno",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "sdk": "^1.2.0",
   "description": "Parts to make, written in Python and built on this computer",
   "icon": {
