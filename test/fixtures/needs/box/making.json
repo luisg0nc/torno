@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "process": "print",
+  "material": "PETG",
+  "print": { "down": "-z", "walls_mm": 1.2, "top_bottom_mm": 0.8, "infill": { "percent": 20, "pattern": "gyroid" }, "layer_mm": 0.2 },
+  "parts": {
+    "lid": { "print": { "down": "+z" } },
+    "screw_1": { "process": "other" },
+    "screw_2": { "process": "other" },
+    "screw_3": { "process": "other" },
+    "screw_4": { "process": "other" }
+  }
+}

@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BuildAnswer, BuildProblem, BuildRecord, Description, ItemInfo, KindDef, MainHost, ProjectRef, Ref, Vec3 } from '@molda/sdk'
+import type { BuildAnswer, BuildProblem, BuildRecord, Description, ItemInfo, KindDef, MainHost, Need, ProjectRef, Ref, Vec3 } from '@molda/sdk'
 import { carryRefs } from './carry'
 import { buildProblems, diagnosisProblems } from './checks'
 import type { TornoCtx } from './context'
@@ -21,6 +21,7 @@ import { partFeatures } from './features'
 import type { EngineError, EngineScene, ModelCheck } from './kernel'
 import { afterBuild, type BuiltMaking, MAKING_FILE, makingOf } from './making'
 import { otherLayouts } from './layouts'
+import { needsOf } from './needs'
 import { foldersOf, readsOf } from './reads'
 import type { PrintedFacts } from './printed'
 import { type Gone, judge, keepFields, restoreTries, settle, triesFor, valuesOf, without } from './tries'
@@ -356,6 +357,19 @@ async function diff(host: MainHost, project: ProjectRef, from: BuildRecord, to: 
   return { lines: changesBetween(await partsOf(from), await partsOf(to)) }
 }
 
+/** `KindDef.needs`, from the build's folder alone. A build that cannot be read is said so, and never as needing nothing. */
+async function needs(item: ItemInfo, { build, signal }: Parameters<NonNullable<KindDef['needs']>>[1]): Promise<Need[]> {
+  signal.throwIfAborted()
+  const unread = `what is known of ${item.id}'s build #${build.number} cannot be read`
+  const facts = await factsIn(build.out)
+  if (!facts) throw new Error(unread)
+  try {
+    return needsOf(item.id, facts)
+  } catch (cause) {
+    throw new Error(unread, { cause })
+  }
+}
+
 /** The one line the engine says of a ref of build `number`; null when none holds it, or does not say in time. */
 async function engineLine(engines: Engines, item: ItemInfo, number: number, ref: string): Promise<string | null> {
   const engine = engines.of(item.dir, number)
@@ -436,6 +450,7 @@ export function partKind(ctx: TornoCtx): KindDef {
     features: (ref, item, context) => partFeatures(host, engines, ref, item, context),
     carry: (refs, item, context) => carryRefs(ctx, refs, item, context),
     diff: (_item, from, to, { project }) => diff(host, project, from.record, to.record),
+    needs,
     wentBack: (item, { project, to }) => restoreTries(ctx, project, item, to)
   }
 }

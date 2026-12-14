@@ -81,8 +81,9 @@ const WAITING_FOR: Record<string, string> = { container: 'Docker or Podman answe
 
 /** In a container: the SDK's checks, then the engine started in the image once both pass. */
 async function checkContained(deps: ReadyDeps, given: ReadinessCheck[]): Promise<ReadinessCheck[]> {
-  // Why the last press of the action failed says more than that the image is not here.
-  const container = given.map((check) => (check.id === 'image' && !check.ok && deps.failed !== undefined ? { ...check, fix: `The image could not be got: ${deps.failed}` } : check))
+  // Why the last press of the action failed says more than that the image is not here. With no action, MOLDA could
+  // not ask about the image, and its own reason is the one that holds.
+  const container = given.map((check) => (check.id === 'image' && !check.ok && check.action && deps.failed !== undefined ? { ...check, fix: `The image could not be got: ${deps.failed}` } : check))
   const engine = { id: 'engine', label: 'Engine' }
   const failing = container.find((check) => !check.ok)
   if (failing) {

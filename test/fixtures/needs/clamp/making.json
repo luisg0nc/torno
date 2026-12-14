@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "process": "print",
+  "material": "PLA",
+  "parts": {
+    "jaw": { "material": "petg" },
+    "pin": { "process": "machined", "material": "Steel" },
+    "gasket": { "process": "sheet", "material": "Rubber", "sheet": { "thickness_mm": 1 } },
+    "knob": { "material": "Wood filament" }
+  }
+}
