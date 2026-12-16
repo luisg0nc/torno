@@ -14,10 +14,10 @@ importers:
     devDependencies:
       '@molda/sdk':
         specifier: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz
-        version: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz(@types/node@26.6.11)(@types/three@0.186.0)(three@0.186.1)(zod@4.6.7)
+        version: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz(@types/node@26.6.12)(@types/three@0.186.0)(three@0.186.1)(zod@4.6.7)
       '@types/node':
-        specifier: ^26.6.4
-        version: 26.6.11
+        specifier: ^26.6.12
+        version: 26.6.12
       '@types/three':
         specifier: 0.186.0
         version: 0.186.0
@@ -32,7 +32,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.0.3
-        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2))
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
 
 packages:
 
@@ -206,7 +206,7 @@ packages:
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
   '@molda/sdk@https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz':
-    resolution: {integrity: sha512-cUopmNf9ITMgWGZQf7Z5jmEkbvEMa6eKxeOJBDqNIAt0rI2zQk1MtoLApI4Y9zHDVJzKkkBDUJ9La3QgpMx7zg==, tarball: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz}
+    resolution: {tarball: https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz}
     version: 1.4.0
     hasBin: true
     peerDependencies:
@@ -341,8 +341,8 @@ packages:
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/stats.js@0.17.4':
     resolution: {integrity: sha512-jIBvWWShCvlBqBNIZt0KAshWpvSjhkwkEu4ZUcASoAvhmrgAUI2t1dXrjSL4xXVLB4FznPrIsX3nKXFl/Dt4vA==}
@@ -633,8 +633,8 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  postcss@8.5.34:
-    resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
+  postcss@8.5.35:
+    resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
   rolldown@1.4.0:
@@ -860,12 +860,12 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@molda/sdk@https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz(@types/node@26.6.11)(@types/three@0.186.0)(three@0.186.1)(zod@4.6.7)':
+  '@molda/sdk@https://github.com/luisg0nc/molda/releases/download/sdk-v1.4.0/molda-sdk-1.4.0.tgz(@types/node@26.6.12)(@types/three@0.186.0)(three@0.186.1)(zod@4.6.7)':
     dependencies:
       semver: 7.8.6
       zod: 4.6.7
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       '@types/three': 0.186.0
       three: 0.186.1
 
@@ -934,7 +934,7 @@ snapshots:
 
   '@types/estree@1.0.11': {}
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -1011,14 +1011,14 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitest/mocker@5.1.2(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2))':
+  '@vitest/mocker@5.1.2(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)
+      vite: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)
 
   '@vitest/spy@5.1.2': {}
 
@@ -1140,7 +1140,7 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  postcss@8.5.34:
+  postcss@8.5.35:
     dependencies:
       nanoid: 3.3.20
       picocolors: 1.1.1
@@ -1210,23 +1210,23 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2):
+  vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
-      postcss: 8.5.34
+      postcss: 8.5.35
       rolldown: 1.4.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       esbuild: 0.28.2
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
 
-  vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)):
+  vitest@5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2))
+      '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -1237,10 +1237,10 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)
+      vite: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)
       why-is-node-running: 3.2.1
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
     transitivePeerDependencies:
       - msw
 
