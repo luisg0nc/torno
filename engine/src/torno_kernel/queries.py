@@ -138,6 +138,10 @@ def run(
         from . import faceprints
 
         return faceprints.face_prints(shapes, args)
+    if name == "surfaces":
+        from . import surfaces
+
+        return surfaces.surfaces(shapes, args)
     if name == "nearest":
         layout, anchors = args.get("layout"), args.get("anchors")
         if not isinstance(layout, str) or not isinstance(anchors, list):
@@ -154,7 +158,7 @@ def run(
         "bad_request",
         f"unknown query {name!r}; the queries are describe, nearest, outline, measure, section, check, "
         "scan_clash, scan_deviation, scan_section, export, export_check, try_fillet, selectors, refind, "
-        "face_prints, bed, laid_out, solids, face and faces",
+        "face_prints, bed, laid_out, solids, face, faces and surfaces",
     )
 
 

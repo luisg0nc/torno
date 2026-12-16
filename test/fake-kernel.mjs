@@ -28,6 +28,7 @@
 //   bed           the face that looks along `down` when that is an axis, area 400; else null, in the engine's words.
 //   face          the plane of a face, with its outline and two triangles.
 //   faces         the cube's faces the build has, filtered by direction and least area, all of area 400.
+//   surfaces      the plane of each face the build has, and of `round` a cylinder for face F4.
 //   export        the file is the text `stand-in <format> of <parts>`, with a line `down <part>=<x,y,z>` for each part
 //                 asked to be turned.
 //   export_check  passes when the file at `path` holds that text.
@@ -500,9 +501,21 @@ function listedFaces({ direction, within = 5, minArea = 0, limit = 50 }, faces =
   return { total: faces.length, matched: found.length, faces: found.slice(0, limit) }
 }
 
+/** The faces the build has, as `surfaces.py` tells them: the cube's planes, and of `round` a cylinder for face F4. */
+function surfacesOf(word, faces = ALL_FACES) {
+  const told = faces.map((index, number) => [
+    String(number),
+    isRound({ kind: 'face', index }, word)
+      ? { type: 'cylinder', at: [0, 0, 0], direction: [0, 0, 1], radius: 10 }
+      : { type: 'plane', at: NORMALS[index].map((c) => c * 10), normal: NORMALS[index] }
+  ])
+  return { placeholder: Object.fromEntries(told) }
+}
+
 function answer(id, dir, name, args) {
   const word = built.get(dir)
   if (name === 'faces') return send({ id, ok: true, result: listedFaces(args, builtFaces.get(dir)) })
+  if (name === 'surfaces') return send({ id, ok: true, result: { parts: surfacesOf(word, builtFaces.get(dir)) } })
   if (name === 'face') {
     const found = resolve(`${args.layout}:${args.ref}`, word)
     if (found.error) return fail(id, 'bad_ref', found.error)
@@ -738,7 +751,7 @@ function build({ id, dir, model, timeout, overrides, reads }) {
 }
 
 /** The engine's queries, each of which is of a build. */
-const QUERIES = ['describe', 'nearest', 'measure', 'outline', 'check', 'section', 'refind', 'face_prints', 'selectors', 'try_fillet', 'bed', 'laid_out', 'solids', 'face', 'faces', 'export','export_check', 'scan_clash', 'scan_deviation', 'scan_section']
+const QUERIES = ['describe', 'nearest', 'measure', 'outline', 'check', 'section', 'refind', 'face_prints', 'selectors', 'try_fillet', 'bed', 'laid_out', 'solids', 'face', 'faces', 'surfaces', 'export','export_check', 'scan_clash', 'scan_deviation', 'scan_section']
 
 /**
  * The import process, `node fake-kernel.mjs scans import <source> <out> [--unit u] [--up a]` or

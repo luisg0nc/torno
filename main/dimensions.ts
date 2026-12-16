@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BriefEntry, CheckBuild, CheckResult, ItemInfo, ProjectRef, Ref, Vec3 } from '@molda/sdk'
+import type { BriefEntry, CheckBuild, CheckResult, ItemInfo, MeasuredSize, ProjectRef, Ref, Vec3 } from '@molda/sdk'
 import { z } from 'zod'
 import { carryRefs } from './carry'
 import type { TornoCtx } from './context'
@@ -15,6 +15,7 @@ import type { Kernel } from './kernel'
 import { ofBuild, ofShownBuild } from './features'
 import { type Facts, factsIn, goodBuilds, REST, untag } from './kind'
 import { askMeasure } from './measure'
+import { faceIn, faceOfRest, surfacesIn } from './surface'
 import { dimensionShowTool } from './tools/dimensionShow'
 import { unlessAborted } from './unlessAborted'
 
@@ -47,6 +48,8 @@ export interface Dimension {
   /** Refs of one item: parts, faces or edges. */
   a: Ref
   b?: Ref
+  /** Of `thickness` alone: where on face `a` the wall is measured, mm in the item's frame. With none, its middle. */
+  point?: number[]
 }
 
 export interface ShownSize extends Dimension {
@@ -79,6 +82,11 @@ const checkInput = {
   measure: z.enum(MEASURES),
   a: ref.describe('A part, a face or an edge of the item, such as box/lid/F12 or box/lid/E3.'),
   b: ref.optional().describe('The other end, for distance and angle alone.'),
+  point: z
+    .array(z.number().min(-1e9).max(1e9))
+    .length(3)
+    .optional()
+    .describe("For thickness alone: a point of face a, [x, y, z] in mm in the item's frame, where the wall is measured. Default: the middle of the face."),
   expected: z.number().describe('The target, in mm, or degrees for an angle.'),
   tolerance: z.number().positive().optional().describe('How far off the target may be. Default: 0.05 mm, or 0.1 degrees for an angle.')
 }
@@ -106,7 +114,45 @@ export function judge(measure: DimensionMeasure, value: number, expected: number
   return { state, words, value }
 }
 
+/**
+ * The params by which `dimension` holds a size the person measured in MOLDA's view (`fromSize`), or null where torno has
+ * no check for it. An end that is the axis of a round face is torno's ref of that face, which torno measures from its
+ * axis to another axis, and at an angle to a flat face. From an axis to a flat face it would measure between the two
+ * surfaces, which is not the size the person saw, so that one has no check.
+ */
+export function fromSize({ measure, a, b, at }: MeasuredSize, { target, tolerance }: { target: number; tolerance?: number }): z.infer<z.ZodObject<typeof checkInput>> | null {
+  const held = { expected: target, ...(tolerance === undefined ? {} : { tolerance }) }
+  switch (measure) {
+    case 'diameter':
+    case 'radius':
+      return { measure, a: a.ref, ...held }
+    case 'distance':
+    case 'angle':
+      if (!b || (measure === 'distance' && !a.axis !== !b.axis)) return null
+      return { measure, a: a.ref, b: b.ref, ...held }
+    case 'wall':
+      return at ? { measure: 'thickness', a: a.ref, point: at, ...held } : null
+    default:
+      return null
+  }
+}
+
 // Measuring.
+
+/**
+ * A wall's point taken onto the plane its face is in this build. The point is where the person pressed, and a face that
+ * a change to the model has moved in or out is still measured there. One that is no longer over the face is refused by
+ * the engine, in words.
+ */
+async function onFace(out: string, facts: Facts, rest: string, point: number[]): Promise<number[]> {
+  const face = faceOfRest(facts, rest)
+  const surface = face && faceIn((await surfacesIn(out)) ?? {}, face.part, face.index)
+  if (surface?.type !== 'plane') return point
+  const length = Math.hypot(...surface.normal)
+  const normal = surface.normal.map((n) => n / length)
+  const off = point.reduce((sum, c, i) => sum + (c - surface.at[i]) * normal[i], 0)
+  return point.map((c, i) => c - off * normal[i])
+}
 
 /** The part, face or edge a ref names of the item, held against what a build has. Throws, in words. */
 function endOf(ref: Ref, item: string, facts: Facts, number: number): void {
@@ -122,10 +168,11 @@ function endOf(ref: Ref, item: string, facts: Facts, number: number): void {
 }
 
 /** The refs of a dimension, held against how many ends its measure has and what the build has. */
-async function endsOf(item: ItemInfo, build: CheckBuild, { measure, a, b }: Dimension): Promise<{ facts: Facts; refs: Ref[] }> {
+async function endsOf(item: ItemInfo, build: CheckBuild, { measure, a, b, point }: Dimension): Promise<{ facts: Facts; refs: Ref[] }> {
   const between = BETWEEN.includes(measure)
   if (between && b === undefined) throw new Error(`${measure} is between two ends: it needs b`)
   if (!between && b !== undefined) throw new Error(`${measure} is of a alone: it takes no b`)
+  if (point !== undefined && measure !== 'thickness') throw new Error('a point is for thickness alone')
   const facts = await factsIn(build.out)
   if (!facts) throw new Error(`what is known of ${item.id}'s build #${build.number} cannot be read`)
   const refs = b === undefined ? [a] : [a, b]
@@ -148,8 +195,9 @@ export async function measureDimension(
 ): Promise<Measurement> {
   const { build, signal } = context
   const { facts, refs } = await endsOf(item, build, dimension)
+  const at = dimension.point && (await onFace(build.out, facts, dimension.a.slice(item.id.length + 1), dimension.point))
   const asked = reading(ctx.host, ctx.engines, item, context, (engine: Pick<Kernel, 'query'>) =>
-    askMeasure(engine, facts, { item: item.id, dir: item.dir, kind: dimension.measure, refs })
+    askMeasure(engine, facts, { item: item.id, dir: item.dir, kind: dimension.measure, refs, at })
   )
   const told = await unlessAborted(asked, signal, `${item.id}'s build #${build.number} was not measured in time: it may still be building`)
   if (typeof told?.value !== 'number' || !Number.isFinite(told.value)) throw new Error('the engine did not answer with a measurement')
@@ -394,13 +442,13 @@ async function pointsFor(
 ): Promise<DimensionPoints | null> {
   if (drawn === undefined) return pointsOn(ctx, project, item, of, dimension)
   if (drawn >= of) return pointsOn(ctx, project, item, of, dimension, ofShownBuild)
-  const { measure, a, b } = dimension
+  const { a, b } = dimension
   const context = { project, from: keptBuild(ctx, project, item, of), to: keptBuild(ctx, project, item, drawn), signal: AbortSignal.timeout(MEASURE_MS) }
   const like = await carryRefs(ctx, b === undefined ? [a] : [a, b], item, context, ofShownBuild)
   const there = like[a]
   const other = b === undefined ? undefined : like[b]
   if (!there || (b !== undefined && !other)) return null
-  return pointsOn(ctx, project, item, drawn, { measure, a: there, ...(other ? { b: other } : {}) }, ofShownBuild)
+  return pointsOn(ctx, project, item, drawn, { ...dimension, a: there, ...(other ? { b: other } : {}) }, ofShownBuild)
 }
 
 function handlers(ctx: TornoCtx): Record<string, (project: ProjectRef, body: unknown) => Promise<unknown>> {
@@ -475,10 +523,11 @@ export function registerDimensions(ctx: TornoCtx): void {
     kind: 'part',
     name: 'Dimension',
     description:
-      "A size of a torno part, measured on each new good build with the exact geometry: distance or angle between a and b, or radius, diameter or thickness (the wall) of a. expected is the target and tolerance how far off it may be (default 0.05 mm, or 0.1 degrees). Add one only with a target or a tolerance the person gave or agreed; a size that is only to be read is torno_dimension_show's.",
+      "A size of a torno part, measured on each new good build with the exact geometry: distance or angle between a and b, or radius, diameter or thickness (the wall, at point when one is given) of a. expected is the target and tolerance how far off it may be (default 0.05 mm, or 0.1 degrees). Add one only with a target or a tolerance the person gave or agreed; a size that is only to be read is torno_dimension_show's.",
     input: checkInput,
     refs: ['a', 'b'],
-    run: (item, params, context) => check(ctx, item, params, context)
+    run: (item, params, context) => check(ctx, item, params, context),
+    fromSize
   })
   for (const [op, run] of Object.entries(handlers(ctx))) {
     host.ui.handle(op, async (body, { project }) => {

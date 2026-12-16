@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { MeasuredSize } from '@molda/sdk'
 import { z } from 'zod'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addShown, judge, MOST_SHOWN, SHOWN_LOST } from './dimensions'
@@ -91,6 +92,82 @@ describe('the check `dimension`', () => {
     await one.build('garbled')
     one.register()
     await expect(one.run({ ...across, expected: 20 }, 1)).resolves.toEqual({ state: 'unchecked', words: 'Not checked: the engine did not answer with a measurement' })
+  })
+})
+
+describe('the check for a size the person measured in the viewer (`fromSize`)', () => {
+  const held = { target: 20, tolerance: 0.2 }
+  const one_ = { ref: F(0) }
+  const two = { ref: F(1) }
+  const axis = { ref: F(4), axis: true } as const
+  const size = (measure: MeasuredSize['measure'], rest: Partial<MeasuredSize> = {}): MeasuredSize => ({ measure, a: one_, value: 20, exact: true, ...rest })
+
+  const fromSize = (given: MeasuredSize, to: { target: number; tolerance?: number } = held) => {
+    one.register()
+    const def = one.checks.at(-1)!
+    const params = def.fromSize!(given, to)
+    // What it answers is what its check takes.
+    if (params !== null) z.strictObject(def.input as z.ZodRawShape).parse(params)
+    return params
+  }
+
+  it.each([
+    ['a distance between two flat faces', size('distance', { b: two }), { measure: 'distance', a: F(0), b: F(1) }],
+    ['a distance between two axes', size('distance', { a: axis, b: { ref: F(5), axis: true } }), { measure: 'distance', a: F(4), b: F(5) }],
+    ['an angle between two flat faces', size('angle', { b: two }), { measure: 'angle', a: F(0), b: F(1) }],
+    ['an angle of an axis and a face', size('angle', { a: axis, b: two }), { measure: 'angle', a: F(4), b: F(1) }],
+    ['a diameter', size('diameter'), { measure: 'diameter', a: F(0) }],
+    ['a radius', size('radius'), { measure: 'radius', a: F(0) }],
+    ['a wall, at the point pressed', size('wall', { at: [10, 1, 2] }), { measure: 'thickness', a: F(0), point: [10, 1, 2] }]
+  ])('holds %s', (_what, given, params) => {
+    expect(fromSize(given)).toEqual({ ...params, expected: 20, tolerance: 0.2 })
+  })
+
+  it('leaves the tolerance to its own where none is given', () => {
+    expect(fromSize(size('radius'), { target: 3 })).toEqual({ measure: 'radius', a: F(0), expected: 3 })
+  })
+
+  it.each([
+    ['from an axis to a flat face, which torno measures between the surfaces', size('distance', { a: axis, b: two })],
+    ['from a flat face to an axis', size('distance', { b: axis })],
+    ['a distance with one end', size('distance')],
+    ['a wall with no point', size('wall')],
+    ['a measure it does not know', size('chord' as MeasuredSize['measure'])]
+  ])('has no check %s', (_what, given) => {
+    expect(fromSize(given)).toBeNull()
+  })
+
+  it('is measured where the person pressed', async () => {
+    await one.build()
+    one.register()
+    await expect(one.run({ measure: 'thickness', a: F(1), point: [10, 1, 2], expected: 20 }, 1)).resolves.toMatchObject({ state: 'passing' })
+    expect(one.asked.filter((q) => q.name === 'measure').at(-1)?.args).toMatchObject({ a: { ref: 'assembly:placeholder/F1', point: [10, 1, 2] } })
+    // With a point there is nothing to ask of the face's middle.
+    expect(one.asked.some((q) => q.name === 'describe')).toBe(false)
+  })
+
+  it("follows a flat face that has moved: the point is taken onto the face's plane", async () => {
+    await one.build()
+    one.register()
+    await one.run({ measure: 'thickness', a: F(1), point: [7, 1, 2], expected: 20 }, 1)
+    expect(one.asked.filter((q) => q.name === 'measure').at(-1)?.args).toMatchObject({ a: { point: [10, 1, 2] } })
+  })
+
+  it('takes a point of thickness alone', async () => {
+    await one.build()
+    one.register()
+    await expect(one.run({ measure: 'radius', a: F(1), point: [10, 1, 2], expected: 3 }, 1)).resolves.toEqual({ state: 'unchecked', words: 'Not checked: a point is for thickness alone' })
+  })
+
+  it('is drawn where it was measured', async () => {
+    await one.build()
+    one.register()
+    one.entries.push({
+      id: 'E1', kind: 'requirement', scope: { on: 'item', item: 'box' }, text: 'Wall', by: 'person', at: '',
+      check: { test: 'toolkit', toolkit: 'torno', check: 'dimension', params: { measure: 'thickness', a: F(1), point: [10, 1, 2], expected: 20 } },
+      verdict: { state: 'passing', words: 'Passing', checkedAt: '', builds: { box: 1 } }
+    })
+    await expect(one.ui('dimensions.points', { item: 'box', entry: 'E1' })).resolves.toMatchObject({ points: [[10, 1, 2], [10, 1, 2]] })
   })
 })
 
