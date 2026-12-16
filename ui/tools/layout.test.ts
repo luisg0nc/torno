@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { type UiRig, uiRig } from '../uiRig'
-import { createExplode } from './explode'
 import { layoutAttach, layoutTool } from './layout'
 
 let one: UiRig
@@ -9,7 +8,7 @@ let seen: ReturnType<UiRig['attach']>
 let told: object | null
 
 const FIRST = { name: 'assembly', label: 'Assembly' }
-const PRINTED = { bed: [220, 220], parts: [] }
+const PRINTED = { bed: [220, 220] }
 const answer = (alternates: Array<{ name: string; label: string }>, printed: object | null = null): object => ({ build: 1, first: FIRST, alternates, printed })
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
 const choice = () => one.tool('layout').get().choice
@@ -27,7 +26,6 @@ beforeEach(async () => {
   told = answer([{ name: 'sections', label: 'Sections' }, { name: 'exploded', label: 'Exploded' }])
   one.alternates.built(['sections', 'exploded'])
   one.answers.layout = () => told
-  one.host.scene.tools.register('part', createExplode(one.host).tool)
   one.host.scene.tools.register('part', layoutTool(one.host))
   seen = one.attach((layer, ctx) => layoutAttach(one.host)(layer, ctx))
   await settled()
@@ -76,10 +74,10 @@ describe('the layout choice', () => {
     expect(choice()).toBe('exploded')
   })
 
-  it('takes the parts of the model back together when an alternate is drawn: they are not drawn apart there', async () => {
-    one.tool('explode').set({ active: true })
+  it("asks nothing of any other tool, and leaves the parts' places alone: exploding is the viewer's own", () => {
     one.tool('layout').set({ choice: 'sections' })
-    expect(one.tool('explode').get().active).toBe(false)
+    expect(one.alternates.shown()).toBe('sections')
+    expect(one.controls.changes).toEqual([])
   })
 
   it('goes back to the first layout where a newer build has no such alternate, and offers what it has', async () => {

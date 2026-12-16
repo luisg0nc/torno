@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -35,20 +35,18 @@ test('activate registers the panels the manifest lists, in its order, and no oth
   expect(named(activated().panels)).toEqual(named(manifest.panels))
 })
 
-test("activate registers each area's layers: dimensions, section and explode on a part, align on a part and on a scan", () => {
-  // The last is of what a value drives, which the Parameters panel lights.
-  // The first is the bed's outline under "As printed"; the one after the explode's is the Layout choice's offer.
-  expect(activated().layers.map((one) => one.kind)).toEqual(['part', 'part', 'part', 'part', 'part', 'part', 'scan', 'part'])
+test("activate registers each area's layers: dimensions and section on a part, align on a part and on a scan", () => {
+  // The first is the Layout choice's offer, the second the bed's outline under "As printed"; the last is of what a value
+  // drives, which the Parameters panel lights.
+  expect(activated().layers.map((one) => one.kind)).toEqual(['part', 'part', 'part', 'part', 'part', 'scan', 'part'])
 })
 
-test("activate registers a part's tools in the bar's order, each asking for a key of its own", () => {
-  expect(activated().tools.map(({ kind, def }) => [kind, def.id, def.type, def.key])).toEqual([
-    ['part', 'measure', 'hold', 'm'],
-    ['part', 'section', 'hold', 's'],
-    ['part', 'handle', 'switch', 'h'],
-    ['part', 'explode', 'switch', 'e'],
-    ['part', 'layout', 'choice', 'y']
-  ])
+test("activate registers Layout alone on a part's bar: cutting, measuring and exploding are the viewer's own", () => {
+  expect(activated().tools.map(({ kind, def }) => [kind, def.id, def.type, def.key])).toEqual([['part', 'layout', 'choice', 'y']])
+})
+
+test('icons/tools holds the icons of the tools that are registered, and no other', () => {
+  expect(readdirSync(join(TOOLKIT, 'icons', 'tools'))).toEqual(activated().tools.map(({ def }) => def.icon.replace('dist/icons/', '')))
 })
 
 test('the build makes dist/ui.js, one file that activates as the module does, with each tool’s icon beside it', async () => {

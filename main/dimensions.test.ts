@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { MeasuredSize } from '@molda/sdk'
 import { z } from 'zod'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addShown, judge, MOST_SHOWN, SHOWN_LOST } from './dimensions'
+import { addShown, type Dimension, judge, MOST_SHOWN, showMeasured, SHOWN_LOST } from './dimensions'
 import { dimensionsRig, type DimensionsRig } from './dimensionsRig'
 import { PRINTS_FILE } from './making'
 
@@ -18,6 +18,8 @@ const F = (i: number): string => `${PART}/F${i}`
 const across = { measure: 'distance', a: F(0), b: F(1) } as const
 const file = (): string => join(one.root, '.molda', 'torno', 'dimensions', 'box.json')
 const kept = (): unknown => JSON.parse(readFileSync(file(), 'utf8'))
+/** A size kept shown, of build 1. */
+const show = (dimension: Dimension) => addShown(one.ctx, one.project, 'box', dimension, 1)
 
 /** Moves a face of a build's prints far from anything, as a build whose model lost that face would find it. */
 function unfindable(number: number, face: number): void {
@@ -198,9 +200,13 @@ describe('shown sizes', () => {
     one.register()
   })
 
+  it('are asked for, listed and removed by the window, which has no way to measure or to keep one', () => {
+    expect(one.ops()).toEqual(['dimensions.hide', 'dimensions.list', 'dimensions.points'])
+  })
+
   it('are kept in dimensions/<item>.json with the build their refs are of, and add nothing to the brief', async () => {
-    await expect(one.ui('dimensions.show', { item: 'box', ...across })).resolves.toEqual({ id: 's1' })
-    await expect(one.ui('dimensions.show', { item: 'box', measure: 'radius', a: `${PART}/E1`, of: 1 })).resolves.toEqual({ id: 's2' })
+    await expect(show(across)).resolves.toEqual({ id: 's1' })
+    await expect(show({ measure: 'radius', a: `${PART}/E1` })).resolves.toEqual({ id: 's2' })
     expect(kept()).toEqual({ format: 1, shown: [{ id: 's1', ...across, of: 1 }, { id: 's2', measure: 'radius', a: `${PART}/E1`, of: 1 }] })
     expect(one.added).toEqual([])
     expect(one.sent).toContainEqual(['dimensions', { item: 'box' }])
@@ -208,8 +214,8 @@ describe('shown sizes', () => {
   })
 
   it('are one for the same size asked twice, and gone when removed', async () => {
-    await one.ui('dimensions.show', { item: 'box', ...across })
-    await expect(one.ui('dimensions.show', { item: 'box', ...across })).resolves.toEqual({ id: 's1' })
+    await show(across)
+    await expect(show(across)).resolves.toEqual({ id: 's1' })
     await one.ui('dimensions.hide', { item: 'box', shown: 's1' })
     expect(kept()).toEqual({ format: 1, shown: [] })
   })
@@ -218,24 +224,25 @@ describe('shown sizes', () => {
     const shown = Array.from({ length: MOST_SHOWN }, (_, i) => ({ id: `s${i + 1}`, measure: 'radius', a: `${PART}/E${i}`, of: 1 }))
     mkdirSync(join(one.root, '.molda', 'torno', 'dimensions'), { recursive: true })
     writeFileSync(file(), JSON.stringify({ format: 1, shown }))
-    await expect(one.ui('dimensions.show', { item: 'box', ...across })).rejects.toThrow('box shows 100 sizes already: remove one first')
+    await expect(show(across)).rejects.toThrow('box shows 100 sizes already: remove one first')
   })
 
   it('refuse a ref the build lacks, and an item that is not a part of torno', async () => {
-    await expect(one.ui('dimensions.show', { item: 'box', measure: 'radius', a: F(9) })).rejects.toThrow('box has no face box/placeholder/F9 in #1')
-    await expect(one.ui('dimensions.show', { item: 'lid', ...across })).rejects.toThrow('lid is not a torno part')
+    const asked = (item: string, dimension: Dimension) => showMeasured(one.ctx, one.project, item, dimension, new AbortController().signal)
+    await expect(asked('box', { measure: 'radius', a: F(9) })).rejects.toThrow('box has no face box/placeholder/F9 in #1')
+    await expect(asked('lid', across)).rejects.toThrow('lid is not a torno part')
   })
 
   it('are not written over a file that cannot be read', async () => {
     mkdirSync(join(one.root, '.molda', 'torno', 'dimensions'), { recursive: true })
     writeFileSync(file(), '{"format":2,"shown":[]}')
-    await expect(one.ui('dimensions.show', { item: 'box', ...across })).rejects.toThrow('dimensions/box.json cannot be read, so it is not written over')
+    await expect(show(across)).rejects.toThrow('dimensions/box.json cannot be read, so it is not written over')
     await expect(one.ui('dimensions.list', { item: 'box' })).resolves.toMatchObject({ shown: [], problem: 'dimensions/box.json cannot be read, so it is not written over' })
     expect(readFileSync(file(), 'utf8')).toBe('{"format":2,"shown":[]}')
   })
 
   it("are carried by torno itself after a good build, which the window is told of", async () => {
-    await one.ui('dimensions.show', { item: 'box', ...across })
+    await show(across)
     one.sent.length = 0
     await one.build()
     // The window is told last, after the file is in its place, so that is what is waited for.
@@ -245,8 +252,8 @@ describe('shown sizes', () => {
   })
 
   it('drop one whose face the build no longer has, and say so while that build is the newest', async () => {
-    await one.ui('dimensions.show', { item: 'box', ...across })
-    await one.ui('dimensions.show', { item: 'box', measure: 'diameter', a: F(3) })
+    await show(across)
+    await show({ measure: 'diameter', a: F(3) })
     unfindable(1, 0)
     await one.build()
     await vi.waitFor(() => expect(kept()).toEqual({ format: 1, shown: [{ id: 's2', measure: 'diameter', a: F(3), of: 2 }] }))
@@ -264,7 +271,7 @@ describe('shown sizes', () => {
   })
 
   it('keep one whose build could not be asked, to carry later, and drop one whose build is no longer kept', async () => {
-    await one.ui('dimensions.show', { item: 'box', ...across })
+    await show(across)
     await one.build()
     await one.build('deaf')
     await vi.waitFor(() => expect(kept()).toMatchObject({ shown: [{ of: 3 }] }))
@@ -341,20 +348,15 @@ describe('where a dimension is drawn', () => {
   })
 
   it('of a shown size is measured on the build of the scene that asks, wherever its refs are carried to', async () => {
-    await one.ui('dimensions.show', { item: 'box', ...across })
+    await show(across)
     await one.build('# stand-in: fine\n# changed')
     await expect(one.ui('dimensions.points', { item: 'box', shown: 's1', build: 1 })).resolves.toMatchObject({ build: 1, current: false, points: POINTS })
     await expect(one.ui('dimensions.points', { item: 'box', shown: 's1', build: 2 })).resolves.toMatchObject({ build: 2, current: true })
   })
 
   it('of a shown size is measured on the build its refs are of', async () => {
-    await one.ui('dimensions.show', { item: 'box', ...across })
+    await show(across)
     await expect(one.ui('dimensions.points', { item: 'box', shown: 's1' })).resolves.toEqual({ build: 1, current: true, points: POINTS, value: 20, text: '20 mm' })
     await expect(one.ui('dimensions.points', { item: 'box', shown: 's9' })).resolves.toBeNull()
-  })
-
-  it('is measured for the Measure tool on the newest good build, with the words of why it is not', async () => {
-    await expect(one.ui('dimensions.measure', { item: 'box', ...across })).resolves.toEqual({ build: 1, current: true, points: POINTS, value: 20, text: '20 mm' })
-    await expect(one.ui('dimensions.measure', { item: 'box', measure: 'radius', a: F(9) })).rejects.toThrow('box has no face box/placeholder/F9 in #1')
   })
 })

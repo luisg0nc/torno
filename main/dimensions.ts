@@ -386,7 +386,6 @@ export async function showMeasured(
 // What the window asks.
 
 const itemBody = z.object({ item: z.string() })
-const dimensionBody = z.object({ item: z.string(), measure: z.enum(MEASURES), a: ref, b: ref.optional(), of: z.number().int().positive().optional() })
 const hideBody = z.object({ item: z.string(), shown: z.string() })
 /** `build` is the one the scene that asks draws. */
 const drawnBuild = z.number().int().positive().optional()
@@ -468,23 +467,6 @@ function handlers(ctx: TornoCtx): Record<string, (project: ProjectRef, body: unk
       } catch (e) {
         return { shown: [], lost, problem: whyOf(e) }
       }
-    },
-    'dimensions.measure': async (project, body) => {
-      const { item: id, ...dimension } = dimensionBody.parse(body)
-      const item = partOf(ctx, project, id)
-      return pointsOn(ctx, project, item, newestOf(ctx, project, item).number, dimension)
-    },
-    'dimensions.show': async (project, body) => {
-      const { item: id, of, ...dimension } = dimensionBody.parse(body)
-      const item = partOf(ctx, project, id)
-      // The window says which build it measured on: its refs are of that one, and are carried from it.
-      const number = of ?? newestOf(ctx, project, item).number
-      const out = ctx.host.builds.out(project, item.id, number)
-      if (out === null) throw new Error(`${item.id}'s build #${number} is no longer kept`)
-      await endsOf(item, { number, out }, dimension)
-      const kept = await addShown(ctx, project, item.id, dimension, number)
-      await settle(ctx, project, item)
-      return kept
     },
     'dimensions.hide': async (project, body) => {
       const { item: id, shown: gone } = hideBody.parse(body)
