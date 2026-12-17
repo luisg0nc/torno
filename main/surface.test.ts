@@ -72,6 +72,18 @@ describe("the part kind's surface", () => {
     await expect(surfaceOf(ref)).resolves.toBeNull()
   })
 
+  it('is null of a face of a part torno moved for display, which is not where the model has it', async () => {
+    await one.build('moved')
+    await expect(surfaceOf('box/lid/F5')).resolves.toBeNull()
+    await expect(surfaceOf(`${PART}/F5`)).resolves.toEqual(TOP)
+    // With no faces.json the engine is not built up for it either.
+    older()
+    await one.reopen()
+    await expect(surfaceOf('box/lid/F5')).resolves.toBeNull()
+    expect(one.asked).toEqual([])
+    expect(one.holds()).toBe(0)
+  })
+
   it('is null of a face the folder tells nothing of: neither flat nor round', async () => {
     await one.build()
     writeFileSync(join(one.outOf(1), FACES_FILE), JSON.stringify({ placeholder: { '0': TOP } }))

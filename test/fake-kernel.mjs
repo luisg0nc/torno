@@ -501,7 +501,10 @@ function listedFaces({ direction, within = 5, minArea = 0, limit = 50 }, faces =
   return { total: faces.length, matched: found.length, faces: found.slice(0, limit) }
 }
 
-/** The faces the build has, as `surfaces.py` tells them: the cube's planes, and of `round` a cylinder for face F4. */
+/**
+ * The faces the build has, as `surfaces.py` tells them: the cube's planes, and of `round` a cylinder for face F4. Of
+ * `moved`, the planes of the lid too, where it is drawn.
+ */
 function surfacesOf(word, faces = ALL_FACES) {
   const told = faces.map((index, number) => [
     String(number),
@@ -509,7 +512,9 @@ function surfacesOf(word, faces = ALL_FACES) {
       ? { type: 'cylinder', at: [0, 0, 0], direction: [0, 0, 1], radius: 10 }
       : { type: 'plane', at: NORMALS[index].map((c) => c * 10), normal: NORMALS[index] }
   ])
-  return { placeholder: Object.fromEntries(told) }
+  const parts = { placeholder: Object.fromEntries(told) }
+  if (word === 'moved') parts.lid = Object.fromEntries(NORMALS.map((normal, index) => [String(index), { type: 'plane', at: normal.map((c, i) => c * 10 + (i === 0 ? 30 : 0)), normal }]))
+  return parts
 }
 
 function answer(id, dir, name, args) {

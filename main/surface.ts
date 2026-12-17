@@ -58,7 +58,8 @@ export async function partSurface(
   const facts = await factsIn(build.out)
   if (!facts) throw new Error(`what is known of ${item.id}'s build #${build.number} cannot be read`)
   const face = faceOfRest(facts, ref.slice(item.id.length + 1))
-  if (!face) return null
+  // A part torno moved for display is not where the model has it: no size on it is exact.
+  if (!face || facts.parts[face.part].moved) return null
 
   const written = await surfacesIn(build.out)
   if (written) return faceIn(written, face.part, face.index)
