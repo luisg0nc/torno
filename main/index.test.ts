@@ -124,7 +124,7 @@ function uvOnPath(body: string): void {
 test('the manifest is one the contract takes: a UI module, a part and a scan, and the panels of each', () => {
   const items = [{ kind: 'part', name: 'Part' }, { kind: 'scan', name: 'Mesh' }]
   const parsed = parseManifest(manifest)
-  expect(parsed).toMatchObject({ ok: true, manifest: { id: 'torno', name: 'torno', sdk: '^1.4.0', items, main: 'dist/main.js', ui: 'dist/ui.js', skill: 'skill', container: { image: 'ghcr.io/luisg0nc/torno-engine' } } })
+  expect(parsed).toMatchObject({ ok: true, manifest: { id: 'torno', name: 'torno', sdk: '^1.5.0', items, main: 'dist/main.js', ui: 'dist/ui.js', skill: 'skill', container: { image: 'ghcr.io/luisg0nc/torno-engine' } } })
   // A key of `container` the host does not know would be left out with a warning.
   expect((parsed as { warnings?: string[] }).warnings ?? []).toEqual([])
   expect(manifest.panels.map(({ id, kind }) => `${kind}/${id}`)).toEqual(['part/params', 'part/checks', 'scan/scan'])

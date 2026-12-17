@@ -2,7 +2,7 @@
   "id": "torno",
   "name": "torno",
   "version": "1.4.0",
-  "sdk": "^1.4.0",
+  "sdk": "^1.5.0",
   "description": "Parts to make, written in Python and built on this computer",
   "icon": {
     "light": "icons/torno.svg",
