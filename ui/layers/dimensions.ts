@@ -1,16 +1,14 @@
 // What a part's dimensions draw over it in 3D, sized as torno sizes its dimension marks: a line between the two points
 // torno measured between, with a tick at each end, and a chip with the value. A radius starts at a dot, its centre, and a
 // radius and a diameter have a leader off the rim, where the chip hangs. One for each entry of the item with torno's
-// check `dimension` and one for each shown size, and the one the Measure tool has measured and not yet kept. A failing
-// requirement is drawn in `--fail`. A value of an earlier build, or what was last drawn of a requirement that is not
-// checked now, is dimmed. A shown size has no state to colour. Sizes are in pixels whatever the zoom: each object
-// scales itself by the camera as it is drawn. The layer also hears the Measure tool's clicks.
+// check `dimension` and one for each shown size. A failing requirement is drawn in `--fail`. A value of an earlier
+// build, or what was last drawn of a requirement that is not checked now, is dimmed. A shown size has no state to
+// colour. Sizes are in pixels whatever the zoom: each object scales itself by the camera as it is drawn.
 
 import type { BriefEntry, Vec3 } from '@molda/sdk'
-import type { Layer, LayerContext, LayerPointer, UiHost } from '@molda/sdk/ui'
+import type { Layer, LayerContext, UiHost } from '@molda/sdk/ui'
 import type * as Three from 'three'
 import type { DimensionPoints, ShownSize } from '../../main/dimensions'
-import type { Measure } from '../measureTool'
 
 export const DOT_PX = 3
 export const LEADER_PX = 20
@@ -22,8 +20,6 @@ const DIMMED = 0.35
 const CHIP_FONT_PX = 12
 const CHIP_PAD_PX = 5
 const CHIP_HEIGHT_PX = 20
-/** How many pointer moves a press may have and still be a click, and not the camera being turned. */
-const CLICK_MOVES = 3
 /** Over the part, whatever is in front. */
 const ON_TOP = 900
 
@@ -221,7 +217,7 @@ const KEPT_BUILDS = 8
 /** An earlier build's drawing, as a later build starts with it: of no state, and dimmed. */
 const aged = (drawing: Drawing): Drawing => ({ ...drawing, state: null, dimmed: true })
 
-export function registerDimensionsLayer(host: UiHost, measure: Measure): void {
+export function registerDimensionsLayer(host: UiHost): void {
   /**
    * What was last drawn of each item's dimensions, by project and item, then by the build a scene drew, then by id. The
    * next scene of the item and build starts with it: a scene a picture is taken of is read before anything can be
@@ -265,11 +261,6 @@ export function registerDimensionsLayer(host: UiHost, measure: Measure): void {
       }
       const scheme = colours()
       for (const [id, drawing] of kept) layer.group.add(dimension(id, drawing, scheme))
-      const { armed, result, measure: of } = measure.get(item)
-      // What was measured is of the build the window drew then: no other scene's.
-      if (armed && result?.points && result.build === drawnBuild()) {
-        layer.group.add(dimension('measured', { build: result.build, measure: of, points: result.points, text: result.text, state: null, dimmed: false }, scheme))
-      }
       layer.redraw()
     }
 
@@ -310,26 +301,10 @@ export function registerDimensionsLayer(host: UiHost, measure: Measure): void {
       draw()
     }
 
-    let pressed: { ref: string; moves: number } | null = null
-    function pointer({ type, ref }: LayerPointer): void {
-      if (type === 'down') pressed = ref === null ? null : { ref, moves: 0 }
-      else if (type === 'move') {
-        if (pressed) pressed.moves++
-      } else {
-        if (pressed && pressed.ref === ref && pressed.moves <= CLICK_MOVES) measure.pick(item, ref)
-        pressed = null
-      }
-    }
-
     const theme = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
     theme?.addEventListener('change', draw)
     const off = [
-      layer.onPointer(pointer),
-      ctx.onBuild((build) => {
-        measure.rebuilt(item, build?.number ?? 0)
-        void read()
-      }),
-      measure.on(item, draw),
+      ctx.onBuild(() => void read()),
       host.brief.on(item, () => void read()),
       host.on('dimensions', (body) => {
         if ((body as { item?: unknown })?.item === item) void read()

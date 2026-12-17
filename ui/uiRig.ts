@@ -1,5 +1,5 @@
-// For the tests of the dimensions in the window: as much of the UI's host as they ask for, over the real three.js, and
-// as much of an element as the Measure tool draws with. These tests run with no DOM.
+// For the tests of what torno does in the window: as much of the UI's host as they ask for, over the real three.js, and
+// as much of an element as the list of shown sizes draws with. These tests run with no DOM.
 
 import type { BriefEntry, SceneControls } from '@molda/sdk'
 import type { Layer, LayerContext, LayerPointer, LayerRay, SceneToolDef, SceneToolOffer, SceneToolState, UiHost, ViewContext } from '@molda/sdk/ui'
@@ -229,7 +229,7 @@ export function uiRig(): UiRig {
   return one
 }
 
-/** As much of an element as the Measure tool draws with. */
+/** As much of an element as torno's cards and lists draw with. */
 export class Element {
   children: Element[] = []
   parent: Element | null = null

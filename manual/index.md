@@ -11,7 +11,7 @@ you can check a part against, either scanned with a phone or a 3D scanner or mod
 
 ## What it needs
 
-- MOLDA 1.4 or later, on x86-64 Linux or an Apple silicon Mac. An Intel Mac cannot run it. On a Mac, MOLDA is a
+- MOLDA 1.6 or later, on x86-64 Linux or an Apple silicon Mac. An Intel Mac cannot run it. On a Mac, MOLDA is a
   preview: "built and smoke-tested by CI; a chat with Claude was not tried on a Mac".
 - uv, which runs torno's engine. The MOLDA package comes with it. If you run MOLDA from source, install it from
   [docs.astral.sh/uv](https://docs.astral.sh/uv/).
@@ -142,23 +142,23 @@ build. "Go back" writes a part's own files only: it lists the files of `common/`
 | Panel | What it does |
 | --- | --- |
 | Parameters | One line for each field of `Params`, with where its value comes from. An assumed value also has a dashed edge, and `=` marks a value the model works out. Try another value and torno builds the part with it. A row opens while you use its field or while its value is tried, showing the whole comment and, for a field with a minimum and a maximum, a slider. The model file stays as it is. "Reset" puts one field back and "Reset all" every one. To keep a value, press "Bake in" beside it: that puts a sentence in the chat's box, for you to read and send, asking Claude to change the default. A field's name is a button too: it puts `Params.<name>` in the box so you can write the rest. Rest the pointer on a row to tint the faces that value would move. To find a field, click in the panel, press `/` and type part of its name or comment. The counts above the list show all fields, or only the numbers that are assumed, come from the brief or name no source. |
-| Checks | The model's own checks (clearance, overlap, thin walls, overhangs and others), failing ones first. Under them are the sizes shown on the part. |
+| Checks | The model's own checks (clearance, overlap, thin walls, overhangs and others), failing ones first. Under them are the sizes shown on the part, which Claude adds and you can remove. |
 
 ## Tools on a part
 
-These are in the bar beside the 3D view, on the part's own page and in the Assembly when only that part is selected.
-Each opens a small card with its settings while it is in use. Its key works while the view has the focus, and Escape
-lets go of Measure or Section.
+To cut a part, measure it or draw its parts apart, use Section (S), Measure (M) and Explode (E) on the 3D view. They are
+MOLDA's own tools, so they also work in the Assembly. Section and Explode change only the picture.
+
+On a torno part, a size between flat and cylindrical faces is exact. Any other is read from the 3D view's mesh and
+marked `≈`, as is a size on a part torno moved for display because the model put parts on top of each other. A part
+built by an older torno can show `≈` until it is built again. When you keep a size of one torno part as a requirement,
+torno checks it after every good build. If nothing will check a size, MOLDA says so before you keep it.
+
+torno adds one tool of its own to the view's bar on a part:
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| Measure | M | Click two faces for a distance or an angle, or one for a radius, a diameter or a wall thickness. Then show the size on the part, or keep it as a requirement. |
-| Section | S | Cuts the part with a plane along an axis. Pick the axis and type the offset in the card, or drag the handle. "Flip" takes away the other side. The cut stays when you let go of the tool, until you press "Off" in the card. |
-| Section handle | H | Shows or hides the handle that drags the cut. It starts on. |
-| Explode | E | Draws the parts apart and puts them back. The card sets how far, from the centre or along which axis. A group of parts (see "Groups of parts") moves as one piece. |
 | Layout | Y | Chooses which layout of the model the view draws: the Assembly, or As printed where the model has a print layout. A part with one layout has no Layout tool. |
-
-Section and Explode change only the picture.
 
 ### Groups of parts
 
@@ -185,8 +185,9 @@ fails and says which tag. A tag that names several faces can be selected and des
 
 As printed shows the pieces of `printables` on the print bed, each with the face down that `making.json` names. You
 see the bed's outline if torno knows its size, from `making.json` or the model's `Params`. You can only look at this
-layout: you can't select or measure anything in it. Section cuts it, without drawing the cut faces, and Explode stays
-off. A part without a print layout has no As printed in the Layout tool; ask Claude to write one.
+layout: you can't select anything in it. Section cuts it. A size you measure there is marked `≈` and can't be kept, and
+Explode has nothing to move apart. A part without a print layout has no As printed in the Layout tool; ask Claude to
+write one.
 
 ### Reading another item
 

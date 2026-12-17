@@ -497,7 +497,8 @@ describe('the stand-in', () => {
     laid_out: [{ downs: {}, bed: null }, { pieces: ['placeholder'] }],
     solids: [{ layout: 'assembly', dir: '/tmp/torno-kernel-test-solids' }, { parts: ['placeholder'] }],
     face: [{ layout: LAYOUT, ref: 'placeholder/F5' }, { type: 'plane', centre: [0, 0, 10], outline: expect.any(Array), mesh: { triangles: [0, 1, 2, 0, 2, 3] } }],
-    faces: [{ layout: LAYOUT, direction: [0, 0, 1] }, { total: 6, matched: 1, faces: [{ ref: 'placeholder/F5', type: 'plane', normal: [0, 0, 1], centre: [0, 0, 10] }] }]
+    faces: [{ layout: LAYOUT, direction: [0, 0, 1] }, { total: 6, matched: 1, faces: [{ ref: 'placeholder/F5', type: 'plane', normal: [0, 0, 1], centre: [0, 0, 10] }] }],
+    surfaces: [{ layout: LAYOUT }, { parts: { placeholder: { '5': { type: 'plane', at: [0, 0, 10], normal: [0, 0, 1] } } } }]
   }
 
   it('answers every query the engine has', async () => {

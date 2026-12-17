@@ -66,7 +66,7 @@
 .tools kbd { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); font: 500 12px var(--font-mono); color: var(--ink); }
 .tools li.on { background: var(--ink); color: var(--ground); }
 .tool-says span { display: none; }
-[data-tool="0"] .tool-says .t0, [data-tool="1"] .tool-says .t1, [data-tool="3"] .tool-says .t3 { display: inline; }
+[data-tool="0"] .tool-says .t0, [data-tool="1"] .tool-says .t1, [data-tool="2"] .tool-says .t2 { display: inline; }
 
 /* Export and the shelf. */
 .formats, .shelf { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }

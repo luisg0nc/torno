@@ -1,16 +1,15 @@
 // A part cut open or drawn apart. Both are the app's scene controls, for display alone: nothing is rebuilt or moved.
-// The window asks here for the parts' boxes (what an explode goes by) and for the loops a plane cuts (the cut faces its
-// layer draws), measured by the engine on the build the scene draws. The agent has `torno_view`, which pictures a part cut
-// or apart, or takes the person to it, and `torno_section`, which says in words what a plane cuts, of a part and of a
-// scan beside it. torno calls the app's `scene.show` from `torno_view`'s own call and nowhere else.
+// The window asks here for a build's print layout and for the loops a plane cuts (the cut faces its layer draws),
+// measured by the engine on the build the scene draws. The agent has `torno_view`, which pictures a part cut or apart,
+// or takes the person to it, and `torno_section`, which says in words what a plane cuts, of a part and of a scan beside
+// it. torno calls the app's `scene.show` from `torno_view`'s own call and nowhere else.
 
 import { join } from 'node:path'
 import type { CheckBuild, ItemInfo, Plane, ProjectRef, SceneControls, ToolDef, ToolReply, Vec3 } from '@molda/sdk'
 import { z } from 'zod'
 import type { TornoCtx } from './context'
 import { type Axis, cutAlong, CUT_AXES, planeText } from '../ui/shared/cut'
-import { boxOf } from '../ui/shared/parts'
-import { explodeOffsets, type ExplodePart, type ExplodeState, EXPLODED_NOTE, explodeText, isExploded, nothingApart } from '../ui/shared/explode'
+import { boxOf, explodeOffsets, type ExplodePart, type ExplodeState, EXPLODED_NOTE, explodeText, isExploded, nothingApart } from '../ui/shared/explode'
 import { ofShownBuild } from './features'
 import { type Facts, factsIn, factsOf, goodBuilds, TAG_REST, unlitWords } from './kind'
 import { labelOf } from './layouts'
@@ -55,12 +54,6 @@ export interface CutAnswer {
   parts: CutPart[]
 }
 
-/** What `explode.parts` answers; null with nothing built. */
-export interface PartsAnswer {
-  build: number
-  parts: ExplodePart[]
-}
-
 /** What the window is told of a part's "As printed" alternate (`printed.ts`): null for a build with none. */
 export interface LayoutAnswer {
   build: number
@@ -68,7 +61,7 @@ export interface LayoutAnswer {
   first: { name: string; label: string }
   /** The other contents of the build to look at, in the order of the model's layouts. */
   alternates: Array<{ name: string; label: string }>
-  printed: { bed: [number, number] | null; parts: ExplodePart[] } | null
+  printed: { bed: [number, number] | null } | null
 }
 
 const whyOf = (e: unknown): string => (e instanceof Error ? e.message : String(e))
@@ -380,7 +373,7 @@ async function afterRecord(ctx: TornoCtx, project: ProjectRef, item: string, num
   }
 }
 
-const partsBody = z.object({ item: z.string() })
+const layoutBody = z.object({ item: z.string() })
 const loopsBody = z.object({ item: z.string(), plane: z.strictObject({ at: triple, normal: triple }), build: z.number().int().positive().optional() })
 
 export function registerView(ctx: TornoCtx): void {
@@ -390,13 +383,8 @@ export function registerView(ctx: TornoCtx): void {
       if (!project) throw new Error('No project is open.')
       return run(project, body)
     })
-  handle('explode.parts', async (project, body): Promise<PartsAnswer | null> => {
-    const item = itemOf(ctx, project, partsBody.parse(body).item)
-    const newest = await newestOf(ctx, project, item)
-    return newest ? { build: newest.build.number, parts: partsOf(item, newest) } : null
-  })
   handle('layout', async (project, body): Promise<LayoutAnswer | null> => {
-    const item = itemOf(ctx, project, partsBody.parse(body).item)
+    const item = itemOf(ctx, project, layoutBody.parse(body).item)
     const newest = await newestOf(ctx, project, item)
     if (!newest) return null
     const { printed, layout } = newest.facts
@@ -405,7 +393,7 @@ export function registerView(ctx: TornoCtx): void {
       build: newest.build.number,
       first: { name: layout, label: labelOf(layout) },
       alternates: (record?.alternates ?? []).map(({ name, label }) => ({ name, label })),
-      printed: printed ? { bed: printed.bed, parts: printed.parts.map(({ name, bbox }) => ({ ref: `${item.id}/${name}`, bbox })) } : null
+      printed: printed ? { bed: printed.bed } : null
     }
   })
   handle('section.loops', async (project, body) => {

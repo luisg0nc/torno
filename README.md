@@ -55,8 +55,8 @@ torno is not a CAD program you draw in. It has no feature tree, and the way to c
   next message.
 - **Parameters and checks.** A part has panels for both. You can try another value, and see where each value comes
   from. The model's own checks cover things like clearance, overlap, thin walls and overhangs.
-- **Measure, cut, draw apart.** The tools on the 3D view measure distances, angles, radii and wall thickness, cut the
-  part with a plane and pull its parts apart. A size you keep as a requirement is checked after every good build.
+- **Measure, cut, draw apart.** MOLDA's Measure, Section and Explode work on torno's parts, and a size between flat
+  and cylindrical faces is exact. A size of one part that you keep as a requirement is checked after every good build.
 - **Exact tools for the agent.** It can measure the last good build with the exact geometry, check parts for overlap or
   clearance, and see what a fillet would do before it makes one.
 - **Export.** STEP, STL and 3MF.
@@ -73,7 +73,7 @@ strong enough, there is [limite](https://github.com/luisg0nc/limite).
 
 ### Requirements
 
-- MOLDA 1.4 or later, on x86-64 Linux or an Apple silicon Mac, with [Claude Code](https://code.claude.com/docs)
+- MOLDA 1.6 or later, on x86-64 Linux or an Apple silicon Mac, with [Claude Code](https://code.claude.com/docs)
   installed and signed in. An Intel Mac cannot run it.
 - [uv](https://docs.astral.sh/uv/), which makes the Python environment for torno's engine. The MOLDA package comes
   with uv. If you run MOLDA from source, install uv yourself.
@@ -166,7 +166,7 @@ pnpm test          # the unit tests, against a stand-in engine
 pnpm run pack      # builds dist/ and writes torno-<version>.tgz
 ```
 
-`pnpm install` takes `@molda/sdk` from the `sdk-v1.4.0` release of [MOLDA](https://github.com/luisg0nc/molda), at the
+`pnpm install` takes `@molda/sdk` from the `sdk-v1.5.0` release of [MOLDA](https://github.com/luisg0nc/molda), at the
 address `package.json` names. The `@molda` name on npm belongs to someone else, so never install `@molda/sdk` from
 the npm registry.
 
