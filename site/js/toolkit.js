@@ -1,5 +1,5 @@
 // torno's pieces on the bench: where each lies, which cable plugs it in and when, what it shows as the words reach it,
-// and the core's life: the box with a lid from torno's manual, cut by the Section tool's plane as it is dragged.
+// and the core's life: the box with a lid from torno's manual, cut by the viewer's Section plane as it is dragged.
 // js/bench.js, the same on each toolkit's site, reads this. Nothing here is fetched and nothing is kept.
 window.BENCH = (() => {
   'use strict'
@@ -130,7 +130,7 @@ window.BENCH = (() => {
       set('build', s < 1.8 ? 0 : s < 2.15 ? 1 : 2, n => buildTo(api, n))
       set('point', s > 2.85 && s < 3.6, on => pointTo(api, on))
       set('param', s > 3.9 && s < 4.4 ? 1 : 0, n => paramTo(api, n))
-      set('tool', s < 4.7 ? 0 : s < 5.0 ? 0 : s < 5.25 ? 1 : s < 5.5 ? 3 : 0, i => toolTo(api, i))
+      set('tool', s < 5.0 ? 0 : s < 5.25 ? 1 : s < 5.5 ? 2 : 0, i => toolTo(api, i))
       set('check', s >= 6.05 ? 'passing' : 'unchecked', st => checkTo(api, st))
     },
     reset (api) { buildTo(api, 2); pointTo(api, true); paramTo(api, 0); toolTo(api, 0); checkTo(api, 'passing') },
@@ -139,7 +139,7 @@ window.BENCH = (() => {
       if (id === 'builds') api.play(id, [[10, () => buildTo(api, 0)], [1200, () => buildTo(api, 1)], [1600, () => buildTo(api, 2)], [2600, () => {}]])
       if (id === 'point') api.play(id, [[10, () => pointTo(api, false)], [900, () => pointTo(api, true)], [3000, () => {}]])
       if (id === 'params') api.play(id, [[1200, () => paramTo(api, 1)], [1800, () => paramTo(api, 0)], [1200, () => {}]])
-      if (id === 'tools') api.play(id, [[1300, () => toolTo(api, 1)], [1300, () => toolTo(api, 3)], [1300, () => toolTo(api, 0)]])
+      if (id === 'tools') api.play(id, [[1300, () => toolTo(api, 1)], [1300, () => toolTo(api, 2)], [1300, () => toolTo(api, 0)]])
       if (id === 'check') api.play(id, [[10, () => checkTo(api, 'unchecked')], [1800, () => checkTo(api, 'passing')], [3000, () => {}]])
     }
   }

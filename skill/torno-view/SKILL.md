@@ -22,9 +22,9 @@ All numbers are in mm in the item's own frame, not the project's. With `assembly
 Asking for a section and an explode together is refused.
 
 Without `show` you get a picture, and the person's view stays as it was. With `show: true` the person is taken there
-and the cut or the explode is set in their window. They clear it with the tools in the bar on the view: "Off" in the
-Section tool's card takes a cut away, and the Explode switch puts the parts together. Show it when you want them to
-look at something you are talking about. For your own checks, take a picture.
+and the cut or the explode is set in their window. The view says so on a chip, which takes it off. Their own Section (S)
+also takes your cut off, and their Explode (E) moves the parts its own way. Show it when you want them to look at
+something you are talking about. For your own checks, take a picture.
 
 An explode needs two parts or more. Parts that share a centre don't move apart from it, so give an axis.
 
@@ -37,8 +37,9 @@ lies as `printables(p)` has it. The bed's outline is drawn when its size is know
 
 The person picks it with the Layout tool in the bar on the part's view, a choice of the Assembly and As printed. To see
 it yourself, call `mcp__molda__look` with the part's 3D view and `alternate: "printables"`. It's only for looking
-at. It has no refs, so nothing in it is selected or measured, and `torno_view`, `torno_section` and `torno_measure` are
-of the assembly. A cut made with the Section tool cuts it too, with no cut faces drawn, and Explode doesn't work there.
+at. It has no refs, so nothing in it is selected, and `torno_view`, `torno_section` and `torno_measure` are of the
+assembly. The person's Section cuts it too, their Measure reads it from the mesh (`≈`), and Explode has nothing to move
+apart there.
 
 A model with one layout has none. If the person says a part has no print layout and asks for one, write
 `printables(p)`.
