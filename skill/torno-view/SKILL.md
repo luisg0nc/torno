@@ -23,8 +23,8 @@ Asking for a section and an explode together is refused.
 
 Without `show` you get a picture, and the person's view stays as it was. With `show: true` the person is taken there
 and the cut or the explode is set in their window. The view says so on a chip, which takes it off. Their own Section (S)
-also takes your cut off, and their Explode (E) moves the parts its own way. Show it when you want them to look at
-something you are talking about. For your own checks, take a picture.
+also takes your cut off. On the part's page their Explode (E) does too, and it replaces your explode with theirs. Show
+it when you want them to look at something you are talking about. For your own checks, take a picture.
 
 An explode needs two parts or more. Parts that share a centre don't move apart from it, so give an axis.
 
