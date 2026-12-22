@@ -23,6 +23,7 @@ import { afterBuild, type BuiltMaking, MAKING_FILE, makingOf } from './making'
 import { otherLayouts } from './layouts'
 import { needsOf } from './needs'
 import { foldersOf, readsOf } from './reads'
+import { partSurface } from './surface'
 import type { PrintedFacts } from './printed'
 import { type Gone, judge, keepFields, restoreTries, settle, triesFor, valuesOf, without } from './tries'
 
@@ -448,6 +449,7 @@ export function partKind(ctx: TornoCtx): KindDef {
     // Asked of a part just after a project is opened, perhaps before anything of it is built.
     describe: (ref, item, { project }) => describe(host, engines, ref, item, project),
     features: (ref, item, context) => partFeatures(host, engines, ref, item, context),
+    surface: (ref, item, context) => partSurface(host, engines, ref, item, context),
     carry: (refs, item, context) => carryRefs(ctx, refs, item, context),
     diff: (_item, from, to, { project }) => diff(host, project, from.record, to.record),
     needs,

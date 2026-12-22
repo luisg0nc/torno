@@ -603,7 +603,7 @@ describe('when no engine holds the build', () => {
     await build('many')
     await expect(run({ kind: 'volume', a: PART })).resolves.toEqual(said(`volume 8000 mm³ of the solid, ${PART}`))
     // The build, what it asked of its faces, and the measurement: no build to measure it by.
-    expect(asked.map((one) => one.name ?? one.op)).toEqual(['build', 'face_prints', 'solids', 'measure'])
+    expect(asked.map((one) => one.name ?? one.op)).toEqual(['build', 'face_prints', 'surfaces', 'solids', 'measure'])
   })
 
   it('measures a last good build whose folder is gone, by building it again', async () => {

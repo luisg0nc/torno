@@ -2,7 +2,7 @@
 
 import type { Vec3 } from '@molda/sdk'
 import { describe, expect, it } from 'vitest'
-import { explodeOffsets, explodeText, isExploded, NO_EXPLODE, nothingApart } from './explode'
+import { boxOf, explodeOffsets, explodeText, isExploded, nothingApart } from './explode'
 
 const box = (ref: string, min: Vec3, max: Vec3) => ({ ref, bbox: { min, max } })
 const tray = box('box/tray', [-20, -15, 0], [20, 15, 10])
@@ -31,7 +31,7 @@ describe('explodeOffsets of a model with groups of parts', () => {
 describe('explodeOffsets', () => {
   it('moves nothing when nothing is exploded, or there is one part', () => {
     expect(explodeOffsets([tray, lid], null)).toEqual({})
-    expect(explodeOffsets([tray, lid], NO_EXPLODE)).toEqual({})
+    expect(explodeOffsets([tray, lid], { amount: 0, scale: 1, axis: 'centre' })).toEqual({})
     expect(explodeOffsets([tray], { amount: 1, scale: 1, axis: 'centre' })).toEqual({})
   })
 
@@ -93,6 +93,10 @@ describe('explodeOffsets', () => {
     const flat = box('box/a', [0, 0, 0], [0, 0, 0])
     for (const moved of Object.values(explodeOffsets([flat, { ...flat, ref: 'box/b' }], { amount: 1, scale: 4, axis: 'centre' }))) expect(moved.every(Number.isFinite)).toBe(true)
   })
+})
+
+it('has a box round the boxes of several parts', () => {
+  expect(boxOf([tray, box('box/key', [-30, 0, 5], [0, 40, 6])])).toEqual({ min: [-30, -15, 0], max: [20, 40, 10] })
 })
 
 it('says it in words, and whether anything is apart', () => {

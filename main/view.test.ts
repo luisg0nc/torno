@@ -8,8 +8,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { type Rig, rig } from './testHost'
 import { registerView } from './view'
 
-const BOX = { min: [-10, -10, -10], max: [10, 10, 10] }
-const LID = { min: [20, -10, -10], max: [40, 10, 10] }
 const ORIGIN: Frame = { position: [0, 0, 0], rotation: [0, 0, 0] }
 const PNG = { data: new Uint8Array([1, 2, 3]), mimeType: 'image/png' as const, width: 1280, height: 800 }
 
@@ -22,6 +20,8 @@ let running: boolean
 /** Whether an import of the scan runs. */
 let importing: boolean
 let ui: (op: string, body: unknown) => Promise<unknown>
+/** What the window can ask, by op. */
+let handled: Map<string, (body: unknown, ctx: { project: ProjectRef | null }) => unknown>
 
 beforeEach(() => {
   one = rig()
@@ -33,7 +33,7 @@ beforeEach(() => {
   frames = { box: ORIGIN }
   running = false
   importing = false
-  const handlers = new Map<string, (body: unknown, ctx: { project: ProjectRef | null }) => unknown>()
+  const handlers = (handled = new Map<string, (body: unknown, ctx: { project: ProjectRef | null }) => unknown>())
   Object.assign(one.host, {
     ui: {
       handle: (op: string, fn: (body: unknown, ctx: { project: ProjectRef | null }) => unknown) => void handlers.set(op, fn),
@@ -69,22 +69,8 @@ const seen = (what: string): unknown[] => done.filter(([name]) => name === what)
 const PLANE = { at: [3, 0, 0], normal: [1, 0, 0] }
 
 describe('what the window asks', () => {
-  test("explode.parts answers the newest good build's parts by ref, each with its box", async () => {
-    await expect(ui('explode.parts', { item: 'box' })).resolves.toBeNull()
-    await one.build('moved')
-    await expect(ui('explode.parts', { item: 'box' })).resolves.toEqual({ build: 1, parts: [{ ref: 'box/lid', bbox: LID }, { ref: 'box/placeholder', bbox: BOX }] })
-  })
-
-  test("explode.parts answers a group of parts as one body, by the group's ref, with the box round its parts", async () => {
-    await one.build('grouped')
-    // The cube and the lid are in the group shell, whose body stands where its first part does; the key is in none.
-    await expect(ui('explode.parts', { item: 'box' })).resolves.toEqual({
-      build: 1,
-      parts: [
-        { ref: 'box/shell/*', bbox: { min: [-10, -10, -10], max: [40, 10, 10] } },
-        { ref: 'box/key', bbox: { min: [60, -10, -10], max: [80, 10, 10] } }
-      ]
-    })
+  test("the window asks for the layout and a cut's loops alone: the parts' boxes went with torno's own explode", () => {
+    expect([...handled.keys()].sort()).toEqual(['layout', 'section.loops'])
   })
 
   test('an explode of a model with groups moves a group as one body: the group has an offset and its parts none', async () => {
@@ -124,7 +110,7 @@ describe('what the window asks', () => {
     await expect(ui('section.loops', { item: 'box', plane: PLANE, build: 9 })).rejects.toThrow("box's build #9 is no longer kept")
   })
 
-  test("layout answers the newest good build's print layout: its bed, and each piece's box where it lies", async () => {
+  test("layout answers the newest good build's print layout: its bed", async () => {
     await expect(ui('layout', { item: 'box' })).resolves.toBeNull()
     one.file('making.json', JSON.stringify({ format: 1, process: 'other', bed: [220, 220] }))
     await one.build('plated')
@@ -132,7 +118,7 @@ describe('what the window asks', () => {
       build: 1,
       first: { name: 'assembly', label: 'Assembly' },
       alternates: [{ name: 'printables', label: 'As printed' }],
-      printed: { bed: [220, 220], parts: [{ ref: 'box/placeholder', bbox: { min: [-10, -10, 0], max: [10, 10, 20] } }] }
+      printed: { bed: [220, 220] }
     })
     await one.build('fine')
     await expect(ui('layout', { item: 'box' })).resolves.toEqual({ build: 2, first: { name: 'assembly', label: 'Assembly' }, alternates: [], printed: null })

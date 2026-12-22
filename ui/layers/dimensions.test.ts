@@ -1,7 +1,6 @@
 import type { BriefEntry, Verdict } from '@molda/sdk'
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMeasure, type Measure } from '../measureTool'
 import { type UiRig, uiRig } from '../uiRig'
 import { DOT_PX, LEADER_PX, mmPerPx, registerDimensionsLayer, TICK_PX } from './dimensions'
 
@@ -17,7 +16,6 @@ const entry = (id: string, state: Verdict['state'] | null, check: Partial<Record
 })
 
 let one: UiRig
-let measure: Measure
 let attach: Parameters<UiRig['attach']>[0]
 let shown: unknown[]
 beforeEach(() => {
@@ -25,9 +23,8 @@ beforeEach(() => {
   shown = []
   one.answers['dimensions.list'] = () => ({ shown, lost: false })
   one.answers['dimensions.points'] = () => ({ build: 1, current: true, points: POINTS, value: 40, text: '40 mm' })
-  measure = createMeasure(one.host)
   Object.assign(one.host.scene, { layers: { register: (kind: string, def: { attach: typeof attach }) => (expect(kind).toBe('part'), (attach = def.attach)) } })
-  registerDimensionsLayer(one.host, measure)
+  registerDimensionsLayer(one.host)
 })
 
 const drawn = (group: THREE.Group): THREE.Object3D[] => group.children.filter((child) => child.name.startsWith('dimension:'))
@@ -175,45 +172,5 @@ describe('the dimensions layer', () => {
     const tick = named(drawn(layer.group)[0], 'tick')[0]
     // Across the line, which runs along X, as this camera sees it.
     expect(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(tick.quaternion).x)).toBeCloseTo(0)
-  })
-
-  it('draws the size the Measure tool has measured, before it is kept', async () => {
-    one.answers['dimensions.measure'] = () => ({ build: 1, current: true, points: POINTS, value: 40, text: '40 mm' })
-    const layer = one.attach(attach)
-    await settled()
-    measure.start('box')
-    const click = (ref: string) => {
-      layer.pointer({ type: 'down', ref, point: [0, 0, 0] })
-      layer.pointer({ type: 'up', ref, point: [0, 0, 0] })
-    }
-    click(A)
-    click(B)
-    await vi.waitFor(() => expect(drawn(layer.group).map((child) => child.name)).toEqual(['dimension:measured']))
-    measure.cancel('box')
-    expect(drawn(layer.group)).toEqual([])
-  })
-
-  it('takes a press and a release on one face for a click, and neither a drag nor a release elsewhere', () => {
-    const layer = one.attach(attach)
-    measure.start('box')
-    layer.pointer({ type: 'down', ref: A, point: [0, 0, 0] })
-    for (let i = 0; i < 8; i++) layer.pointer({ type: 'move', ref: A, point: [i, 0, 0] })
-    layer.pointer({ type: 'up', ref: A, point: [8, 0, 0] })
-    layer.pointer({ type: 'down', ref: A, point: [0, 0, 0] })
-    layer.pointer({ type: 'up', ref: B, point: [1, 0, 0] })
-    layer.pointer({ type: 'up', ref: B, point: [1, 0, 0] })
-    expect(measure.get('box').picks).toEqual([])
-    layer.pointer({ type: 'down', ref: A, point: [0, 0, 0] })
-    layer.pointer({ type: 'move', ref: A, point: [0, 0, 0] })
-    layer.pointer({ type: 'up', ref: A, point: [0, 0, 0] })
-    expect(measure.get('box').picks).toEqual([A])
-  })
-
-  it('has the Measure tool start again when the part is built again', () => {
-    const layer = one.attach(attach)
-    measure.start('box')
-    measure.pick('box', A)
-    layer.built(7)
-    expect(measure.get('box')).toMatchObject({ armed: true, picks: [], problem: 'The part was built again: click again.' })
   })
 })

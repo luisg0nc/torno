@@ -631,7 +631,7 @@ def test_unknown_query_names_the_queries(shapes):
     assert e.value.kind == "bad_request"
     assert e.value.message == (
         "unknown query 'nope'; the queries are describe, nearest, outline, measure, section, check, scan_clash, "
-        "scan_deviation, scan_section, export, export_check, try_fillet, selectors, refind, face_prints, bed, laid_out, solids, face and faces"
+        "scan_deviation, scan_section, export, export_check, try_fillet, selectors, refind, face_prints, bed, laid_out, solids, face, faces and surfaces"
     )
 
 

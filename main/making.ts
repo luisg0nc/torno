@@ -9,6 +9,7 @@ import type { BuildContext, BuildProblem, ItemInfo, ProjectRef, Vec3 } from '@mo
 import type { TornoCtx } from './context'
 import type { EngineScene, FacePrints, Kernel } from './kernel'
 import { SOLIDS_DIR } from './reads'
+import { FACES_FILE, type Surfaces } from './surface'
 import { unlessAborted } from './unlessAborted'
 
 /** In the item's folder. A source of the part: a change to it is a build. */
@@ -338,6 +339,16 @@ export async function afterBuild(ctx: TornoCtx, item: ItemInfo, out: string, sce
     } catch (e) {
       // With none, what is held on a face of this build is not found again on a later one. The build is no less good.
       ctx.host.log(`the faces of ${item.id} #${number} were not written down: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  // Which faces are flat and which round, so that a size measured in the viewer is exact with no engine running.
+  if (drawn.length > 0 && engine && !signal.aborted) {
+    try {
+      const { parts } = (await unlessAborted(engine.query('surfaces', { layout }, { dir: item.dir }), signal, 'the build was cancelled')) as { parts: Surfaces }
+      if (!signal.aborted) await writeFile(join(out, FACES_FILE), `${JSON.stringify(parts)}\n`)
+    } catch (e) {
+      // With none, the engine is asked when a size is measured (`surface.ts`).
+      ctx.host.log(`the flat and round faces of ${item.id} #${number} were not written down: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   // The solids as built, for a part that reads this one (`reads.ts`): nothing is read of its sources.

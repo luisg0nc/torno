@@ -143,10 +143,12 @@ type Query = Pick<Asking, 'kind' | 'density' | 'dir' | 'item' | 'inTime' | 'seco
 export function askMeasure(
   engine: Pick<Kernel, 'query'>,
   facts: Facts,
-  { item, dir, kind, refs }: { item: string; dir: string; kind: MeasureInput['kind']; refs: string[] }
+  { item, dir, kind, refs, at }: { item: string; dir: string; kind: MeasureInput['kind']; refs: string[]; at?: number[] }
 ): Promise<Measured> {
   const inTime: InTime = (work) => work
-  return query({ kind, item, dir, inTime, seconds: `${MEASURE_MS / 1000} s`, ends: refs.map(targetOf) }, engine, facts) as Promise<Measured>
+  // `at` is the point of the first end where a wall is measured.
+  const ends = refs.map((one, i) => ({ ...targetOf(one), ...(i === 0 && at ? { point: at } : {}) }))
+  return query({ kind, item, dir, inTime, seconds: `${MEASURE_MS / 1000} s`, ends }, engine, facts) as Promise<Measured>
 }
 
 /** Asks the engine, in its own refs: the layout the build draws before each. */

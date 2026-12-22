@@ -16,6 +16,8 @@ export interface DimensionsRig extends Rig {
   register(): void
   /** `host.call(op, body)` of the toolkit's UI. */
   ui(op: string, body: unknown): Promise<unknown>
+  /** The ops the UI can call. */
+  ops(): string[]
   /** The check `dimension`, run on a build. */
   run(params: object, number: number): Promise<CheckResult>
 }
@@ -43,6 +45,7 @@ export function dimensionsRig(): DimensionsRig {
   })
   one.register = () => registerDimensions(one.ctx)
   one.ui = async (op, body) => handlers.get(op)!(body, { project: one.project })
+  one.ops = () => [...handlers.keys()].sort()
   one.run = (params, number) =>
     one.checks[0].run(one.item, params as never, { project: one.project, build: { number, out: one.outOf(number) }, signal: new AbortController().signal })
   return one

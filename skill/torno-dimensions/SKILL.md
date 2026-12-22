@@ -35,6 +35,7 @@ Call `mcp__molda__entry_add` with `kind` set to `requirement`, the item as its `
 | `measure` | `distance`, `angle`, `radius`, `diameter` or `thickness` |
 | `a` | a part, a face or an edge of the item, such as `box/tub/F7` |
 | `b` | the other end, for `distance` and `angle` only |
+| `point` | for `thickness` only: `[x, y, z]` on face `a`, in mm in the item's frame, where the wall is measured. Without it, at the face's centre |
 | `expected` | the target, in mm, or in degrees for an angle |
 | `tolerance` | how far off is allowed. Without it, 0.05 mm, or 0.1 degrees |
 
@@ -79,14 +80,16 @@ the last good build, draws the size on the part and keeps it there. It sets no t
 nothing to the brief. Use it to point at a size you are talking about. torno follows its faces from build to build, and
 drops it when one of them is gone. An item holds 100 at most.
 
-The person can do both with the Measure tool in the bar on the part's 3D view: they click the faces, then press "Show
-it" or "Keep as a requirement" in the tool's card. The Checks panel lists the sizes shown.
+Only you add a shown size. The Checks panel lists the ones shown, each with "Remove".
+
+The person measures with MOLDA's Measure (M) on the 3D view. When they keep a size of one torno part as a requirement,
+the entry has this `dimension` check, so read it like one of yours. A wall they keep has a `point`.
 
 ## What can be measured
 
 - `radius` and `diameter` need a cylindrical, spherical or toroidal face, or a circular edge.
-- `thickness` is the wall at the centre of one flat or curved face. When the centre is in a hole, it can't be checked,
-  so measure a distance between two faces instead.
+- `thickness` is the wall at the centre of one flat or curved face, or at a requirement's `point`. When the centre is
+  in a hole, give a `point` or measure a distance between two faces instead.
 - `angle` is between flat faces, straight edges and the axes of round ones.
 - A distance to a part that torno moved for display, because the parts overlapped as the model placed them, is refused.
   Give the model an `assembly(p)` that places them.

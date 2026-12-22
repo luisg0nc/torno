@@ -30,10 +30,7 @@ export function layoutTool(host: UiHost): SceneToolDef {
       } catch (e) {
         // The build has none any more: the layer's next answer takes it out of the offer.
         console.warn(whyOf(e))
-        return
       }
-      // Parts are not drawn apart in another layout, so the switch for that goes off.
-      if (name !== null) host.scene.tools.state(item.id, 'explode').set({ active: false })
     }
   }
 }

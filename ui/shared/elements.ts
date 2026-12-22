@@ -1,4 +1,4 @@
-// The few elements the cards of torno's tools and its list of shown sizes are made of, in the app's kit.
+// The few elements torno's list of shown sizes is made of, in the app's kit.
 
 export function elements(doc: Document) {
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, words = '', className = ''): HTMLElementTagNameMap[K] => {
@@ -27,27 +27,5 @@ export function elements(doc: Document) {
     made.style.alignItems = direction === 'row' ? 'center' : 'flex-start'
     return made
   }
-  const labelled = (words: string, field: HTMLElement): HTMLLabelElement => {
-    const label = make('label', words, 'molda-field-label')
-    label.append(field)
-    return label
-  }
-  /** A row of buttons of which one is pressed. */
-  const choice = <T extends string | number>(name: string, options: ReadonlyArray<[T, string]>, choose: (value: T) => void) => {
-    const row = box('row')
-    row.setAttribute('role', 'group')
-    row.setAttribute('aria-label', name)
-    const buttons = options.map(([value, words]) => [value, button(words, () => choose(value), 'molda-button-line')] as const)
-    row.append(...buttons.map(([, made]) => made))
-    return {
-      row,
-      show(pressed: T | null, disabled = false): void {
-        for (const [value, made] of buttons) {
-          made.setAttribute('aria-pressed', String(value === pressed))
-          made.disabled = disabled
-        }
-      }
-    }
-  }
-  return { make, button, line, box, labelled, choice }
+  return { make, button, line, box }
 }

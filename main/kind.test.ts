@@ -144,7 +144,7 @@ describe('the part kind', () => {
   it("builds: the glb, the engine's ref map and what is known of its parts in the folder it is given, a summary as data, and a verdict", async () => {
     const answer = await build(1)
     expect(answer).toMatchObject({ ok: true, verdict: 'Made 1 part in 0.1 s.', problems: [UNMADE] })
-    expect(files(1)).toEqual(['facts.json', 'params.json', 'part.glb', 'part.refs.json', 'prints.json', 'solids'])
+    expect(files(1)).toEqual(['faces.json', 'facts.json', 'params.json', 'part.glb', 'part.refs.json', 'prints.json', 'solids'])
     expect(answer.scene).toEqual({ glb: join(folderOf(1), 'part.glb'), refs: join(folderOf(1), 'part.refs.json'), version: expect.stringMatching(/^[0-9a-f]{16}$/) })
     expect(readFileSync(join(folderOf(1), 'part.glb'))).toEqual(readFileSync(join(TOOLKIT, 'test/placeholder.glb')))
     expect(JSON.parse(readFileSync(join(folderOf(1), 'part.refs.json'), 'utf8'))).toEqual(JSON.parse(readFileSync(join(TOOLKIT, 'test/placeholder.refs.json'), 'utf8')))

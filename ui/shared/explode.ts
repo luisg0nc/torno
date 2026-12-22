@@ -1,8 +1,8 @@
 // Explode: a part's parts drawn apart, for display only. Nothing here is geometry: what is worked out is only how far
-// from where the build placed it the scene draws each part (`SceneControls.offsets`), for the Explode switch and for
-// `torno_view`. Ported from torno's `app/src/shared/explode.ts` (dev, 253a5578). A group of parts moves as one body, and
-// is one here: the main side hands over the group's own ref (`<item>/<name>/*`) with the box round its parts instead of
-// its parts, and the app's offset of that ref moves all under the group's node.
+// from where the build placed it the scene draws each part (`SceneControls.offsets`), for `torno_view`. Ported from
+// torno's `app/src/shared/explode.ts` (dev, 253a5578). A group of parts moves as one body, and is one here: the main
+// side hands over the group's own ref (`<item>/<name>/*`) with the box round its parts instead of its parts, and the
+// app's offset of that ref moves all under the group's node.
 
 import type { Ref, Vec3 } from '@molda/sdk'
 
@@ -15,14 +15,8 @@ export interface ExplodeState {
   axis: 'centre' | 'x' | 'y' | 'z'
 }
 
-export const NO_EXPLODE: ExplodeState = { amount: 0, scale: 1, axis: 'centre' }
-export const MIN_EXPLODE_SCALE = 0.25
-export const MAX_EXPLODE_SCALE = 4
 /** Said with every answer and picture that draws parts apart. */
 export const EXPLODED_NOTE = 'The parts are drawn apart for display: every position, ref and number told is of the parts as assembled.'
-export const SECTION_FIRST = 'Take the section away to draw the parts apart'
-export const ONE_PART = 'One part: nothing to draw apart'
-export const SHARED_CENTRE = 'These parts share a centre: choose an axis'
 /** A part whose centre is nearer the box's than this, mm, shares it: it does not move from the centre. */
 const SHARED_CENTRE_MM = 0.01
 const AXES = ['x', 'y', 'z'] as const
@@ -33,6 +27,12 @@ export interface ExplodePart {
 }
 
 export const isExploded = (explode: ExplodeState | null | undefined): explode is ExplodeState => !!explode && explode.amount > 0
+
+/** The box round the parts' boxes. */
+export const boxOf = (parts: readonly ExplodePart[]): ExplodePart['bbox'] => ({
+  min: [0, 1, 2].map((i) => Math.min(...parts.map((part) => part.bbox.min[i]))) as Vec3,
+  max: [0, 1, 2].map((i) => Math.max(...parts.map((part) => part.bbox.max[i]))) as Vec3
+})
 
 /**
  * By ref, how far each part is drawn from where it is. Empty when nothing is exploded, there are fewer than two parts,
@@ -47,8 +47,7 @@ export function explodeOffsets(parts: readonly ExplodePart[], explode: ExplodeSt
   // The refs hold the names of parts, which are anyone's to choose: a record with no key but those.
   const offsets: Record<Ref, Vec3> = Object.create(null)
   if (!isExploded(explode) || parts.length < 2) return offsets
-  const min = [0, 1, 2].map((i) => Math.min(...parts.map((part) => part.bbox.min[i])))
-  const max = [0, 1, 2].map((i) => Math.max(...parts.map((part) => part.bbox.max[i])))
+  const { min, max } = boxOf(parts)
   const centre = min.map((lo, i) => (lo + max[i]) / 2)
   // Never nothing: parts with no size are exploded as if they reached half a millimetre.
   const reach = Math.max(Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2, 0.5)
